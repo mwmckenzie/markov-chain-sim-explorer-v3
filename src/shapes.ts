@@ -1,33 +1,39 @@
-// The shapes of the parts, with the sizes and colors of the Unity version. One unit is one unit of the Unity scene.
+// The shapes and colors of the parts. One unit is one unit of the Unity scene.
 import type { Kind } from './model';
 
+export type Shown = Exclude<Kind, 'connector'>;
 export interface Look {
   sides: number; // 0 is a circle
   radius: number;
+  /** the smallest radius on the screen, in pixels */
+  least: number;
   fill: string | null;
-  /** the dark (adjuster: pink) line inside the edge: outer radius and width */
-  line: [radius: number, width: number, color: string];
-  /** outer radius and width of the dashed outlines */
-  locked: [radius: number, width: number];
-  selected: [radius: number, width: number];
-  label: [x: number, y: number, size: number, font: 'Open Sans' | 'Arimo'];
-  value: [size: number, color: string];
-  /** place of the three small buttons, seen from the center */
-  controls: [x: number, y: number];
+  line: string;
+  /** which names are placed first when there is not enough room for all */
+  rank: number;
 }
-
-const small = { line: [5, 1, '#000'], locked: [6.8, 1], selected: [8, 1], value: [2, '#000'] } satisfies Partial<Look>;
-
-export const LOOKS: Record<Exclude<Kind, 'connector'>, Look> = {
-  node: { sides: 0, radius: 10, fill: '#fff', line: [10, 1.83, '#000'], locked: [12, 1.83], selected: [14, 1.83], label: [8, 8.9, 7, 'Open Sans'], value: [5, '#000'], controls: [14, 18] },
-  splitter: { sides: 3, radius: 8, fill: 'url(#splitter)', line: [7, 1, '#000'], locked: [10, 1], selected: [12, 1], label: [4, 7.3, 6, 'Arimo'], value: [2, '#000'], controls: [10, 16] },
-  sensor: { ...small, sides: 5, radius: 6, fill: '#00dffe', label: [4, 6, 4, 'Open Sans'], controls: [10, 14] },
-  dual: { ...small, sides: 5, radius: 6, fill: '#fd00ee', label: [4, 6, 4, 'Open Sans'], controls: [10, 14] },
-  source: { ...small, sides: 6, radius: 6, fill: '#00ff50', label: [4, 6, 4, 'Open Sans'], controls: [10, 14] },
-  sink: { ...small, sides: 6, radius: 6, fill: '#fe0000', label: [4, 5.9, 4, 'Open Sans'], value: [2, '#fff'], controls: [10, 14] },
-  pump: { ...small, sides: 4, radius: 6, fill: '#00fd50', locked: [7, 1], label: [4, 5, 4, 'Open Sans'], controls: [10, 13] },
-  adjuster: { ...small, sides: 4, radius: 5, fill: null, line: [5, 1, '#fe00ee'], locked: [6.5, 1], label: [4, 5, 4, 'Arimo'], value: [2, '#fff'], controls: [10, 13] },
+export const INK = '#111c30';
+export const LOOKS: Record<Shown, Look> = {
+  node: { sides: 0, radius: 10, least: 6.5, fill: '#ffffff', line: INK, rank: 0 },
+  sink: { sides: 6, radius: 7, least: 5, fill: '#ff6f6f', line: INK, rank: 1 },
+  splitter: { sides: 3, radius: 8.5, least: 6, fill: '#ffa24a', line: INK, rank: 2 },
+  source: { sides: 6, radius: 7, least: 5, fill: '#57d98d', line: INK, rank: 3 },
+  pump: { sides: 4, radius: 7, least: 5, fill: '#57d98d', line: INK, rank: 3 },
+  dual: { sides: 5, radius: 7, least: 5, fill: '#e58bf5', line: INK, rank: 4 },
+  adjuster: { sides: 4, radius: 6.5, least: 5, fill: null, line: '#e58bf5', rank: 5 },
+  sensor: { sides: 5, radius: 7, least: 5, fill: '#5cc8f7', line: INK, rank: 6 },
 };
+
+export const KINDS: [kind: Shown, name: string, what: string][] = [
+  ['node', 'Node', 'A group of people, such as everyone who is susceptible.'],
+  ['splitter', 'Splitter', 'Sends people different ways: stay another day, or move on.'],
+  ['sensor', 'Sensor', 'Reads a number somewhere, without changing it.'],
+  ['adjuster', 'Adjuster', 'Changes the chance on a connector while the model runs.'],
+  ['dual', 'Dual sensor', 'Reads two numbers and combines them, such as a part of a total.'],
+  ['pump', 'Pump', 'Gets a number and moves that many people out of a group.'],
+  ['source', 'Source', 'Holds a setting, such as how easily the disease spreads.'],
+  ['sink', 'Sink', 'Adds up what flows in, such as all tests of a day.'],
+];
 
 /** Corners of a regular shape that stands on its base, with y pointing down. */
 export const corners = (sides: number, r: number) =>
@@ -44,15 +50,16 @@ export function svg(tag: string, attrs: Record<string, string | number> = {}, te
   return e;
 }
 
-/** The same shape for the legend and the page. */
-export function shape(kind: Exclude<Kind, 'connector'>, scale: number, cls = '') {
-  const { sides, radius, fill, line } = LOOKS[kind];
-  const g = svg('g', { class: `shape ${kind} ${cls}` });
-  const one = (r: number, attrs: Record<string, string | number>) => {
-    r *= scale;
-    g.append(sides ? svg('polygon', { points: corners(sides, r).map((p) => p.map((v) => v.toFixed(1)).join()).join(' '), ...attrs }) : svg('circle', { r, ...attrs }));
-  };
-  if (fill) one(radius, { fill });
-  one(sides ? line[0] : line[0] - line[1] / 2, { fill: 'none', stroke: line[2], 'stroke-width': line[1] * scale });
-  return g;
+/** The same shape for the key and the page, with a radius in pixels. */
+export function shape(kind: Shown, r: number, cls = '') {
+  const { sides, fill, line } = LOOKS[kind];
+  const attrs = { class: `shape ${kind} ${cls}`, fill: fill ?? 'none', stroke: line, 'stroke-width': r * (fill ? 0.18 : 0.26), 'stroke-linejoin': 'round' };
+  return sides ? svg('polygon', { points: corners(sides, r).map((p) => p.map((v) => v.toFixed(1)).join()).join(' '), ...attrs }) : svg('circle', { r, ...attrs });
+}
+
+/** A small picture of a part. */
+export function icon(kind: Shown) {
+  const pic = svg('svg', { viewBox: '-12 -12 24 24', 'aria-hidden': 'true', class: 'icon' });
+  pic.append(shape(kind, kind === 'node' ? 8.5 : kind === 'splitter' ? 10.5 : 9.5));
+  return pic;
 }

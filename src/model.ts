@@ -1,4 +1,5 @@
 import data from './data/model.json';
+import { readable } from './names';
 
 export type Kind = 'node' | 'connector' | 'splitter' | 'sensor' | 'pump' | 'source' | 'sink' | 'adjuster' | 'dual';
 
@@ -15,7 +16,10 @@ export interface Lag {
 /** One part, as it was saved in the Unity scene of version 2. Other parts are given by their place in the list. */
 export interface Part {
   kind: Kind;
+  /** the label in the Unity scene */
   label: string;
+  /** the name people see */
+  name: string;
   x: number;
   y: number;
   pool?: number;
@@ -46,4 +50,32 @@ export interface Model {
 
 /** The order of the parts is also the order in which they act, so it must not change. */
 export const model = data as unknown as Model;
-for (const p of model.parts) if (p.x > -4000) p.clock = true;
+const sender = new Map(model.parts.flatMap((p) => (p.out ?? []).map((c) => [c, p] as const)));
+for (const p of model.parts) {
+  if (p.x > -4000) p.clock = true;
+  p.name = readable(p.kind, p.label, p.target === undefined ? undefined : sender.get(p.target)?.label);
+}
+
+/** One line of the network: from a part, through a connector if there is one, to another part (or to a connector it sets). */
+export interface Flow {
+  from: number;
+  to: number;
+  via?: number;
+  /** carries people, not just a number */
+  people: boolean;
+}
+const carries = (i: number) => ['node', 'splitter', 'pump'].includes(model.parts[i]!.kind);
+export const flows: Flow[] = [
+  ...model.parts.flatMap((p, from) =>
+    (p.out ?? []).flatMap((via) => {
+      const to = model.parts[via]!.to; // some connectors lead nowhere: test results are thrown away after a day
+      return to == null ? [] : [{ from, via, to, people: carries(from) && carries(to) }];
+    }),
+  ),
+  // What sensors, pumps and adjusters are linked to, without a connector in between.
+  ...model.lines.flatMap(([a, b]) => {
+    const [p, q] = [model.parts[a]!, model.parts[b]!];
+    if (p.kind === 'connector' || (q.kind === 'connector' && p.kind !== 'adjuster') || p.out?.includes(b)) return [];
+    return [{ from: a, to: b, people: carries(a) && q.kind === 'pump' }];
+  }),
+];

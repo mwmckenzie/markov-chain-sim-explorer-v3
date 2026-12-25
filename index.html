@@ -17,43 +17,85 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 </head>
 <body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true"><radialGradient id="splitter" cy=".667" r=".67"><stop stop-color="#ff9700"/><stop offset="1" stop-color="#ff0039"/></radialGradient></svg>
 <header id="stage" class="stage">
   <div id="view" class="view">
-    <canvas id="network" role="img" aria-label="The network of the epidemic model. The buttons run one day or seven days."></canvas>
+    <canvas id="network" role="img" aria-label="The network of the epidemic model. Use “Find a part” to open any part."></canvas>
+
+    <div class="bar">
+      <p class="brand">Markov Chain Sim Explorer</p>
+      <div class="tools">
+        <button id="out" class="tool" type="button" aria-label="Zoom out" title="Zoom out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+        <button id="in" class="tool" type="button" aria-label="Zoom in" title="Zoom in"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg></button>
+        <button id="all" class="tool" type="button" aria-label="Show the whole network" title="Show the whole network"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5M9 9h6v6H9Z"/></svg></button>
+        <button id="full" class="tool" type="button" aria-label="Full screen" title="Full screen" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5h5v5M19 5l-6 6M10 19H5v-5M5 19l6-6"/></svg></button>
+        <a id="down" class="tool text" href="#how">How it works</a>
+      </div>
+    </div>
+
+    <section id="panel" class="card panel" aria-label="Settings">
+      <div class="tabs" role="tablist" aria-label="Settings">
+        <button role="tab" type="button" id="tab-key" aria-controls="key" aria-selected="true">Key</button>
+        <button role="tab" type="button" id="tab-model" aria-controls="model" aria-selected="false" tabindex="-1">Model</button>
+        <button role="tab" type="button" id="tab-look" aria-controls="look" aria-selected="false" tabindex="-1">View</button>
+        <button id="hide" class="hide" type="button" aria-expanded="true" aria-controls="panel">Hide panel</button>
+      </div>
+      <div id="key" role="tabpanel" aria-labelledby="tab-key">
+        <label class="find"><span class="sr">Find a part</span><input id="find" type="search" list="names" placeholder="Find a part" autocomplete="off"></label>
+        <datalist id="names"></datalist>
+        <ul id="kinds" class="kinds"></ul>
+        <p class="line"><svg viewBox="0 0 48 12" aria-hidden="true"><path class="moving" d="M4 6h40"/></svg>People move along here</p>
+        <p class="line"><svg viewBox="0 0 48 12" aria-hidden="true"><path class="quiet" d="M4 6h40"/></svg>A number is passed on</p>
+      </div>
+      <div id="model" role="tabpanel" aria-labelledby="tab-model" hidden>
+        <div class="row"><span id="l-speed">Speed</span><div class="choice" role="group" aria-labelledby="l-speed"><button type="button" data-speed="slow" aria-pressed="false">Slow</button><button type="button" data-speed="normal" aria-pressed="true">Normal</button><button type="button" data-speed="fast" aria-pressed="false">Fast</button></div></div>
+        <label class="row"><span>Days per long step</span><input id="length" type="number" min="2" max="365" value="7" inputmode="numeric"></label>
+        <label class="row tall"><span>How easily it spreads <output id="spread-now">1×</output></span><input id="spread" type="range" min="0.5" max="2" step="0.05" value="1"></label>
+        <label class="row"><span>Exposed at the start<small id="exposed-note" hidden>used after a reset</small></span><input id="exposed" type="number" min="1" max="10000" value="10" inputmode="numeric"></label>
+        <label class="row"><span>Repeat the same run<small>after every reset</small></span><input id="repeat" class="switch" type="checkbox" role="switch"></label>
+        <div class="row buttons2"><button id="original" class="btn" type="button" disabled>Original settings</button><button id="csv" class="btn" type="button" disabled>Download CSV</button></div>
+      </div>
+      <div id="look" role="tabpanel" aria-labelledby="tab-look" hidden>
+        <label class="row"><span>Names</span><input data-option="names" class="switch" type="checkbox" role="switch" checked></label>
+        <label class="row"><span>Numbers</span><input data-option="values" class="switch" type="checkbox" role="switch" checked></label>
+        <label class="row"><span>Lines that pass on numbers</span><input data-option="numbers" class="switch" type="checkbox" role="switch" checked></label>
+        <label class="row"><span>Moving dashes</span><input data-option="motion" class="switch" type="checkbox" role="switch" checked></label>
+        <div class="row"><span id="l-size">Size of the panels</span><div class="choice" role="group" aria-labelledby="l-size"><button type="button" data-size="0.875" aria-label="Small" aria-pressed="false">S</button><button type="button" data-size="1" aria-label="Medium" aria-pressed="true">M</button><button type="button" data-size="1.2" aria-label="Large" aria-pressed="false">L</button></div></div>
+        <div class="row buttons2"><button id="tidy" class="btn" type="button">Put parts back</button></div>
+      </div>
+    </section>
+    <button id="show" class="card show" type="button" aria-expanded="false" aria-controls="panel" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5"/></svg>Panel</button>
+
     <p id="hint" class="hint"><span class="mouse">Drag to move, Ctrl + scroll to zoom, click a part to look inside</span><span class="touch">Two fingers move and zoom, tap a part to look inside</span></p>
-    <div class="chips">
-      <button id="full" class="chip" type="button" hidden>Full screen</button>
-      <button id="all" class="chip" type="button">Whole network</button>
-    </div>
 
-    <button id="options" class="blue-button options" type="button" aria-expanded="false" aria-controls="options-panel"><svg viewBox="0 0 40 40" aria-hidden="true"><path fill-rule="evenodd" d="M2 4h36v32H2ZM6 8v24h28V8ZM9 29l7-10 5 6 4-4 6 8ZM12 11a3 3 0 1 1 0 6 3 3 0 0 1 0-6Z"/></svg><span>UI Options</span></button>
-    <section id="options-panel" class="box options-panel" aria-label="Size of the panels" hidden>
-      <h2>UI Scale</h2>
-      <button id="bigger" class="blue-button" type="button"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M17 2h6v15h15v6H23v15h-6V23H2v-6h15Z"/></svg><span>Increase</span></button>
-      <button id="smaller" class="blue-button" type="button"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M2 17h36v6H2Z"/></svg><span>Decrease</span></button>
+    <section id="dock" class="card dock" aria-label="Run the model">
+      <button id="fold" class="fold" type="button" aria-expanded="true" aria-controls="dock-more" aria-label="Fold the controls away"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5l6 5 6-5"/></svg></button>
+      <p class="day" role="status"><span>Day</span> <b id="day-count">0</b></p>
+      <button id="play" class="btn main" type="button">Play</button>
+      <div id="dock-more" class="more">
+        <button id="step" class="btn" type="button">1 day</button>
+        <div class="stepper"><button id="less" type="button" aria-label="Fewer days"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg></button><button id="multi" type="button">7 days</button><button id="longer" type="button" aria-label="More days"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12M12 6v12"/></svg></button></div>
+        <button id="reset-model" class="btn" type="button">Reset</button>
+      </div>
     </section>
 
-    <section id="legend" class="box legend" aria-label="Legend">
-      <svg id="legend-shapes" viewBox="0 0 450 650" role="img" aria-label="Node: white circle. Splitter: orange triangle. Sensor: light blue pentagon. Pump: green diamond. Source: green hexagon. Adjuster: pink outlined diamond. Dual sensor: pink pentagon. Sink: red hexagon. Connector: dashed line."></svg>
-      <button id="hide-legend" class="close" type="button" aria-label="Hide the legend"><svg viewBox="0 0 30 30" aria-hidden="true"><path d="M3 3l24 24M27 3L3 27"/></svg></button>
+    <section id="inspector" class="card inspector" aria-label="Selected part" hidden>
+      <div id="grip" class="grip">
+        <span id="part-icon"></span>
+        <h2 id="part-name"></h2>
+        <button id="lock" class="tool" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h12v9H6Z"/><path class="shackle" d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3"/></svg></button>
+        <button id="grow" class="tool" type="button" aria-label="Large chart" title="Large chart" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 5h6v6M19 5l-6 6M11 19H5v-6M5 19l6-6"/></svg></button>
+        <button id="close" class="tool" type="button" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      </div>
+      <p id="part-kind" class="soft"></p>
+      <div class="read"><span id="when" class="soft">Now</span><ul id="series"></ul></div>
+      <canvas id="plot" role="img" tabindex="0"></canvas>
+      <div class="under">
+        <select id="compare" aria-label="Compare with another part"><option value="">Compare with…</option></select>
+        <div class="choice" role="group" aria-label="Days in the chart"><button type="button" data-range="30" aria-pressed="false">30 days</button><button type="button" data-range="90" aria-pressed="false">90</button><button type="button" data-range="0" aria-pressed="true">All</button></div>
+      </div>
+      <details class="joined"><summary>Connections</summary><p>Gets from <span id="gets"></span></p><p>Gives to <span id="gives"></span></p></details>
+      <i data-edge="n"></i><i data-edge="s"></i><i data-edge="e"></i><i data-edge="w"></i><i data-edge="ne"></i><i data-edge="nw"></i><i data-edge="se"></i><i data-edge="sw"></i>
     </section>
-    <button id="show-legend" class="blue-button show-legend" type="button" hidden><span>Show Legend</span></button>
-
-    <div class="right">
-      <p class="box count" role="status"><span>Step (Day)</span> <b id="day-count">0.0</b></p>
-      <section class="box simulation" aria-label="Simulation">
-        <h2>Simulation</h2>
-        <button id="step" class="blue-button" type="button"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M7 6l20 14L7 34ZM28 6h6v28h-6Z"/></svg><span>Step</span></button>
-        <button id="multi" class="blue-button" type="button"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M1 7l19 13L1 33ZM20 7l19 13-19 13Z"/></svg><span>Multi-Step</span></button>
-      </section>
-    </div>
-
-    <section id="chart" class="chart-panel" aria-label="Chart of the selected part" hidden>
-      <canvas id="plot" role="img"></canvas>
-      <button id="close-chart" class="close" type="button" aria-label="Close the chart"><svg viewBox="0 0 30 30" aria-hidden="true"><path d="M3 3l24 24M27 3L3 27"/></svg></button>
-    </section>
-    <a id="down" class="chip down" href="#how">How it works <span aria-hidden="true">↓</span></a>
   </div>
   <noscript><p class="noscript">The explorer needs JavaScript.</p></noscript>
 </header>
@@ -64,10 +106,10 @@
     <h1>Look inside an epidemic model while it runs</h1>
     <p class="lead">Every day, 102 parts count people, split them up and pass them along. Together they make an outbreak.</p>
     <ol class="steps">
-      <li><h3>Run it</h3><p><b>Step</b> runs one day, <b>Multi-Step</b> runs seven. Thick dashes show where many people are moving.</p></li>
+      <li><h3>Run it</h3><p><b>Play</b> keeps going, or run one day or a week at a time. Thick dashes show where many people are moving.</p></li>
       <li><h3>Move around</h3><p>Drag to move. Hold <kbd>Ctrl</kbd> and scroll to zoom, or just scroll in full screen. On a phone, use two fingers.</p></li>
-      <li><h3>Look inside a part</h3><p>Click a part, then the <b>i</b> above it. A chart shows its numbers for every day so far.</p></li>
-      <li><h3>Rearrange it</h3><p>Drag a part to put it somewhere else, or click its lock to let it find its own place. On a phone, tap it first. Reload the page to start again.</p></li>
+      <li><h3>Look inside a part</h3><p>Click a part for its chart. Drag the window by its title, make it larger at any edge, and compare it with other parts.</p></li>
+      <li><h3>Change it</h3><p>Under <b>Model</b>, make the disease spread faster or start with more people exposed. Drag parts to rearrange them. On a phone, tap a part first.</p></li>
     </ol>
   </div>
 </section>
@@ -75,7 +117,7 @@
 <section class="blue">
   <div class="wrap">
     <h2>The whole machine</h2>
-    <p class="lead">The explorer opens near the middle of the network. This is all of it, and <b>Whole network</b> above shows it running. The busiest part is at the top left.</p>
+    <p class="lead">This is the same network as above, standing still. Pick an area to see what it does.</p>
     <div class="picks" role="group" aria-label="Areas of the machine">
       <button class="pick" type="button" data-area="all" aria-pressed="true">Everything</button>
       <button class="pick" type="button" data-area="people" aria-pressed="false">People</button>
@@ -103,7 +145,7 @@
       <p>The more infectious people, the harder the pump works, until too few people are left to infect. That is the whole outbreak.</p>
       <div class="buttons"><button id="day" type="button" class="main">One day</button><button id="week" type="button">Seven days</button><button id="reset" type="button">Start again</button></div>
     </div>
-    <div class="panel">
+    <div class="mini-panel">
       <svg id="small" viewBox="0 0 640 300" role="img" aria-label="A small machine: susceptible, exposed, infectious and recovered people, a sensor and a pump"></svg>
       <svg id="small-chart" class="chart" viewBox="0 0 640 140" role="img" aria-label="Infectious people over time"></svg>
     </div>

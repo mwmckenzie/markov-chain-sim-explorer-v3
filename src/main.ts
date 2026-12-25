@@ -1,113 +1,216 @@
-import '@fontsource/arimo/latin-400.css';
-import '@fontsource/open-sans/latin-400.css';
-import '@fontsource/roboto-condensed/latin-400.css';
 import '@fontsource-variable/overpass/wght.css';
 import './styles.css';
-import { drawChart } from './chart';
-import { legend } from './legend';
-import { Machine } from './machine';
+import { Inspector } from './inspector';
+import { Machine, drawEach } from './machine';
 import { model } from './model';
-import { Network, short } from './network';
+import type { Kind } from './model';
+import { Network, withSettings } from './network';
+import type { Insets, Speed } from './network';
 import { overview } from './overview';
+import { dice } from './random';
+import { icon, KINDS } from './shapes';
 import { smallMachine } from './small';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+const all = <T extends HTMLElement = HTMLElement>(what: string) => [...document.querySelectorAll<T>(what)];
 const stage = $('stage'), view = $('view'), canvas = $<HTMLCanvasElement>('network'), full = $('full'), hint = $('hint');
-const day = $('day-count'), panel = $('chart'), plot = $<HTMLCanvasElement>('plot');
-const machine = new Machine(model);
-const network = new Network(canvas, model, machine);
-Object.assign(canvas, { network }); // for the browser test
-const dayNode = model.parts.findIndex((p) => p.label === 'Day Simulation');
 const isFull = () => document.fullscreenElement === stage;
 
-// ---- size of the panels, like CanvasScalarAdjuster ----
+// ---- the model and its settings ----
 
-let grown = 0;
-function layout() {
-  const w = view.clientWidth;
-  const base = Math.min(2, Math.max(0.45, (1.33 * w) / 4096));
-  stage.style.setProperty('--s', String(Math.max(0.25, base + grown)));
-  network.resize();
-  chartDirty = true;
+const ORIGINAL = { spread: 1, exposed: 10 };
+const settings = { ...ORIGINAL };
+const RATES = model.parts.flatMap((p, i) => (p.kind === 'source' && p.label.endsWith('TransmissionRate') ? [i] : []));
+let seed = 0;
+function newMachine(): Machine {
+  if (!seed || !$<HTMLInputElement>('repeat').checked) seed = 1 + Math.floor(Math.random() * 1e9);
+  const machine = new Machine(withSettings(settings.exposed), drawEach(dice(seed)));
+  for (const i of RATES) machine.state[i]!.pool = Math.fround(model.parts[i]!.pool! * settings.spread);
+  return machine;
 }
-let chartDirty = true;
-$('bigger').onclick = () => { grown = Math.min(1, grown + 0.1); layout(); };
-$('smaller').onclick = () => { grown = Math.max(-0.2, grown - 0.1); layout(); };
+const network = new Network(canvas, model, newMachine());
+Object.assign(canvas, { network }); // for the browser test
+
+const play = $('play'), step = $<HTMLButtonElement>('step'), multi = $<HTMLButtonElement>('multi'), length = $<HTMLInputElement>('length');
+function reset() {
+  network.reset(newMachine());
+  inspector.refresh();
+  showSettings();
+}
+const start = (days: number) => {
+  hint.hidden = true;
+  network.run(days);
+};
+play.onclick = () => {
+  hint.hidden = true;
+  network.play(!network.playing);
+};
+step.onclick = () => start(1);
+multi.onclick = () => start(stepDays);
+$('reset-model').onclick = reset;
+
+const LENGTHS = [2, 3, 5, 7, 10, 14, 21, 30, 60, 90, 120, 180, 365];
+let stepDays = 7;
+function setLength(days: number) {
+  stepDays = Math.min(365, Math.max(2, Math.round(days) || 7));
+  length.value = String(stepDays);
+  multi.textContent = `${stepDays} days`;
+  $<HTMLButtonElement>('less').disabled = stepDays <= 2;
+  $<HTMLButtonElement>('longer').disabled = stepDays >= 365;
+}
+$('less').onclick = () => setLength(LENGTHS.findLast((d) => d < stepDays) ?? 2);
+$('longer').onclick = () => setLength(LENGTHS.find((d) => d > stepDays) ?? 365);
+length.onchange = () => setLength(length.valueAsNumber);
+setLength(7);
+
+const spread = $<HTMLInputElement>('spread'), exposed = $<HTMLInputElement>('exposed');
+function showSettings() {
+  spread.value = String(settings.spread);
+  exposed.value = String(settings.exposed);
+  $('spread-now').textContent = `${settings.spread.toFixed(2).replace(/\.?0+$/, '')}×`;
+  $('exposed-note').hidden = network.machine.day === 0;
+  $<HTMLButtonElement>('original').disabled = settings.spread === ORIGINAL.spread && settings.exposed === ORIGINAL.exposed;
+}
+function setSpread(times: number) {
+  settings.spread = times;
+  for (const i of RATES) network.machine.state[i]!.pool = Math.fround(model.parts[i]!.pool! * settings.spread);
+  showSettings();
+}
+spread.oninput = () => setSpread(spread.valueAsNumber);
+function setExposed(people: number) {
+  settings.exposed = Math.min(10000, Math.max(1, Math.round(people) || ORIGINAL.exposed));
+  if (network.machine.day === 0 && !network.busy) reset();
+  else showSettings();
+}
+exposed.onchange = () => setExposed(exposed.valueAsNumber);
+$('original').onclick = () => {
+  setSpread(ORIGINAL.spread);
+  setExposed(ORIGINAL.exposed);
+};
+for (const b of all('[data-speed]')) {
+  b.onclick = () => {
+    network.speed = b.dataset.speed as Speed;
+    for (const o of all('[data-speed]')) o.setAttribute('aria-pressed', String(o === b));
+  };
+}
+
+$('csv').onclick = () => {
+  const parts = model.parts.map((p, i) => [p, i] as const).filter(([p]) => p.kind !== 'connector' && !p.clock);
+  const rows = [['Day', ...parts.map(([p]) => p.name)].join()];
+  for (let d = 0; d < network.machine.day; d++) rows.push([d + 1, ...parts.map(([, i]) => network.machine.state[i]!.history[d] ?? '')].join());
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\ufeff' + rows.join('\r\n')], { type: 'text/csv' }));
+  a.download = `epidemic-${network.machine.day}-days.csv`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+
+// ---- the selected part ----
+
+const inspector = new Inspector(network, view, () => ({ top: 70, bottom: dockSpace() }), (i) => {
+  select(i);
+  if (i !== null) network.goTo(i, free());
+});
+function select(i: number | null) {
+  network.selected = i;
+  inspector.show(i);
+}
+
+const names = new Map(model.parts.flatMap((p, i) => (p.kind === 'connector' ? [] : [[p.name.toLowerCase(), i] as const])));
+$('names').append(...[...names.values()].map((i) => model.parts[i]!.name).sort().map((n) => new Option(n)));
+const find = $<HTMLInputElement>('find');
+function go(exact: boolean) {
+  const text = find.value.trim().toLowerCase();
+  const i = names.get(text) ?? (exact || !text ? undefined : [...names].find(([n]) => n.includes(text))?.[1]);
+  if (i === undefined) return;
+  find.value = '';
+  select(i);
+  if (view.clientWidth < 700) setPanel(false);
+  network.goTo(i, free());
+}
+find.oninput = () => go(true);
+find.onkeydown = (e) => e.key === 'Enter' && go(false);
 
 // ---- panels ----
 
-function toggle(button: HTMLElement, what: HTMLElement, open = what.hidden) {
-  what.hidden = !open;
-  button.setAttribute('aria-expanded', String(open));
+const panel = $('panel'), dock = $('dock');
+/** the height that the controls take at the bottom */
+const dockSpace = () => view.clientHeight - dock.offsetTop + 14;
+/** What the panels leave free, with room for names at the right. */
+function free(): Insets {
+  const W = view.clientWidth, small = W < 700, beside = !small && !panel.hidden && panel.offsetWidth < W * 0.4;
+  const right = small || !inspector.open || $('inspector').offsetLeft < W / 2 ? 0 : W - $('inspector').offsetLeft;
+  return { top: 84, bottom: small && inspector.open ? view.clientHeight - $('inspector').offsetTop + 20 : dockSpace() + (hint.hidden ? 14 : 44), left: beside ? panel.offsetLeft + panel.offsetWidth + 36 : small ? 56 : 60, right: right ? right + 30 : small ? 62 : 130 };
 }
-$('options').onclick = () => toggle($('options'), $('options-panel'));
-const showLegend = $('show-legend');
-function setLegend(open: boolean) {
-  $('legend').hidden = !open;
-  showLegend.hidden = open;
+function setPanel(open: boolean) {
+  panel.hidden = !open;
+  $('show').hidden = open;
 }
-$('hide-legend').onclick = () => { setLegend(false); showLegend.focus({ preventScroll: true }); };
-showLegend.onclick = () => { setLegend(true); $('hide-legend').focus({ preventScroll: true }); };
-legend($('legend-shapes'));
-setLegend(innerWidth >= 700 && innerHeight >= 440);
+$('hide').onclick = () => { setPanel(false); $('show').focus({ preventScroll: true }); };
+$('show').onclick = () => { setPanel(true); $('hide').focus({ preventScroll: true }); };
 
-$('step').onclick = () => network.run(1);
-$('multi').onclick = () => network.run(7);
-$('all').onclick = () => network.showAll();
-
-// ---- the chart, like ChartPositionController and LineGraphDataInitializer ----
-
-let chartOpen = false, chartPart = -1, chartDays = -1, chartPointer: number | null = null;
-function closeChart() {
-  chartOpen = false;
-}
-$('close-chart').onclick = closeChart;
-plot.onpointermove = (e) => { chartPointer = e.offsetX / plot.clientWidth; chartDirty = true; };
-plot.onpointerleave = () => { chartPointer = null; chartDirty = true; };
-
-function placeChart() {
-  const part = network.selected;
-  const open = chartOpen && part !== null;
-  if (panel.hidden === open) panel.hidden = !open;
-  if (!open) return;
-  const s = Number(stage.style.getPropertyValue('--s'));
-  const W = view.clientWidth, H = view.clientHeight, w = panel.offsetWidth, h = panel.offsetHeight;
-  const d = network.dots[part]!, [x, y] = network.toScreen(d.x, d.y);
-  // Up and to the right of the part, but never cut off as long as the part itself can be seen.
-  const inX = Math.min(W, Math.max(0, x)), inY = Math.min(H, Math.max(0, y));
-  let left = Math.max(8, Math.min(W - w - 8, inX + 43 * s)), top = Math.max(8, Math.min(H - h - 8, inY - 136 * s - h));
-  if (top + h > inY - 40) {
-    // No room above: beside the part, or below it.
-    if (inX + 130 + w < W) left = inX + 130;
-    else if (inX - 130 - w > 0) left = inX - 130 - w;
-    else if (inY + 60 + h < H) top = inY + 60;
-  }
-  left += x - inX;
-  top += y - inY;
-  panel.style.transform = `translate(${left.toFixed(1)}px,${top.toFixed(1)}px)`;
-  const history = machine.state[part]!.history;
-  if (chartDirty || chartPart !== part || chartDays !== history.length) {
-    drawChart(plot, model.parts[part]!.label, history, chartPointer);
-    plot.setAttribute('aria-label', `${model.parts[part]!.label}: ${history.length} days, now ${short(history.at(-1) ?? 0)}`);
-    chartPart = part;
-    chartDays = history.length;
-    chartDirty = false;
+const tabs = all('[role=tab]');
+function openTab(tab: HTMLElement) {
+  for (const t of tabs) {
+    t.setAttribute('aria-selected', String(t === tab));
+    t.tabIndex = t === tab ? 0 : -1;
+    $(t.getAttribute('aria-controls')!).hidden = t !== tab;
   }
 }
+tabs.forEach((t, k) => {
+  t.onclick = () => openTab(t);
+  t.onkeydown = (e) => {
+    const way = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (!way) return;
+    const next = tabs[(k + way + tabs.length) % tabs.length]!;
+    openTab(next);
+    next.focus();
+  };
+});
 
-function act(px: number, py: number) {
-  const hit = network.hit(px, py);
-  if (!hit) return;
-  if (!hit.control) {
-    if (network.selected !== hit.part) chartDirty = true;
-    network.selected = hit.part;
-  } else if (hit.control === 'close') network.selected = null;
-  else if (hit.control === 'lock') network.toggleLock(hit.part);
-  else {
-    chartOpen = !chartOpen;
-    chartDirty = true;
-  }
+for (const [kind, name, what] of KINDS) {
+  const li = document.createElement('li'), b = document.createElement('button');
+  b.type = 'button';
+  b.title = what;
+  b.append(icon(kind), name);
+  b.setAttribute('aria-pressed', 'false');
+  b.onclick = () => {
+    network.kind = network.kind === kind ? null : (kind as Kind);
+    for (const o of all('#kinds button')) o.setAttribute('aria-pressed', String(o === b && network.kind !== null));
+  };
+  li.append(b);
+  $('kinds').append(li);
 }
+for (const input of all<HTMLInputElement>('[data-option]')) {
+  input.onchange = () => (network.options[input.dataset.option as keyof typeof network.options] = input.checked);
+}
+for (const b of all('[data-size]')) {
+  b.onclick = () => {
+    stage.style.setProperty('--ui', b.dataset.size!);
+    for (const o of all('[data-size]')) o.setAttribute('aria-pressed', String(o === b));
+    layout();
+  };
+}
+$('tidy').onclick = () => { network.tidy(); network.showAll(free()); };
+$('in').onclick = () => network.zoomStep(-1);
+$('out').onclick = () => network.zoomStep(1);
+$('all').onclick = () => network.showAll(free());
+
+const fold = $('fold');
+fold.onclick = () => {
+  const open = dock.classList.toggle('folded');
+  fold.setAttribute('aria-expanded', String(!open));
+  fold.setAttribute('aria-label', open ? 'Show all controls' : 'Fold the controls away');
+};
+
+let touched = false; // once the view was moved, it is left alone
+function layout() {
+  network.resize();
+  inspector.settle();
+  if (!touched) network.showAll(free(), true);
+}
+for (const e of ['pointerdown', 'wheel', 'touchstart']) canvas.addEventListener(e, () => (touched = true), { passive: true });
+setPanel(innerWidth >= 900 && innerHeight >= 600);
 
 // ---- mouse ----
 
@@ -118,10 +221,10 @@ const at = (e: { clientX: number; clientY: number }): [number, number] => {
 type Hold = { x: number; y: number; moved: boolean; part: number | null; offset: [number, number] };
 let hold: Hold | null = null;
 canvas.addEventListener('pointerdown', (e) => {
+  (document.activeElement as HTMLElement | null)?.blur?.();
   if (e.pointerType === 'touch' || e.button === 1) return;
   hint.hidden = true;
-  const [x, y] = at(e), hit = e.button === 0 ? network.hit(x, y) : null;
-  const part = hit && !hit.control ? hit.part : null;
+  const [x, y] = at(e), part = e.button === 0 ? network.hit(x, y) : null;
   const [wx, wy] = network.toWorld(x, y), d = part === null ? null : network.dots[part]!;
   hold = { x, y, moved: false, part, offset: d ? [d.x - wx, d.y - wy] : [0, 0] };
   canvas.setPointerCapture(e.pointerId);
@@ -130,9 +233,8 @@ canvas.addEventListener('pointermove', (e) => {
   if (e.pointerType === 'touch') return;
   const [x, y] = at(e);
   if (!hold) {
-    const hit = network.hit(x, y);
-    network.hovered = hit && !hit.control ? hit.part : null;
-    canvas.style.cursor = hit ? 'pointer' : 'grab';
+    network.hovered = network.hit(x, y);
+    canvas.style.cursor = network.hovered === null ? 'grab' : 'pointer';
     return;
   }
   if (!hold.moved && Math.hypot(x - hold.x, y - hold.y) < 4) return;
@@ -151,8 +253,8 @@ canvas.addEventListener('pointermove', (e) => {
 canvas.addEventListener('pointerup', (e) => {
   if (e.pointerType === 'touch' || !hold) return;
   if (e.button === 0) {
-    if (!hold.moved) act(hold.x, hold.y);
-    else if (hold.part !== null) network.selected = hold.part;
+    if (hold.part !== null) select(hold.part);
+    else if (!hold.moved) select(null);
   }
   release();
 });
@@ -167,7 +269,7 @@ view.addEventListener('contextmenu', (e) => e.preventDefault());
 // The page scrolls with the wheel. Ctrl (or a pinch on a touchpad) zooms; in full screen the wheel alone does.
 let turned = 0;
 view.addEventListener('wheel', (e) => {
-  if (!e.ctrlKey && !e.metaKey && !isFull()) return;
+  if (!e.ctrlKey && !e.metaKey && (!isFull() || e.target !== canvas)) return;
   e.preventDefault();
   hint.hidden = true;
   // A mouse sends one big number per notch, a touchpad many small ones.
@@ -192,7 +294,7 @@ canvas.addEventListener('touchstart', (e) => {
   hint.hidden = true;
   tap = e.touches.length === 1 ? at(e.touches[0]!) : null;
   const hit = tap && network.hit(...tap, 12);
-  carried = hit && !hit.control && hit.part === network.selected ? hit.part : null;
+  carried = hit !== null && hit === network.selected ? hit : null;
   if (carried !== null) {
     e.preventDefault();
     return;
@@ -221,7 +323,7 @@ canvas.addEventListener('touchmove', (e) => {
 const lift = (e: TouchEvent) => {
   if (e.type === 'touchend' && tap && !e.touches.length) {
     e.preventDefault();
-    act(...tap);
+    select(network.hit(...tap, 12));
   }
   tap = carried = network.dragged = null;
   fingers = e.touches.length && fingers ? grip(e.touches) : null;
@@ -230,9 +332,7 @@ canvas.addEventListener('touchend', lift, { passive: false });
 canvas.addEventListener('touchcancel', lift);
 
 addEventListener('keydown', (e) => {
-  if (e.key !== 'Escape' || isFull()) return;
-  if (chartOpen && network.selected !== null) closeChart();
-  else network.selected = null;
+  if (e.key === 'Escape' && !isFull()) select(null);
 });
 
 // ---- full screen ----
@@ -240,12 +340,15 @@ addEventListener('keydown', (e) => {
 if (document.fullscreenEnabled) {
   full.hidden = false;
   full.onclick = () => (isFull() ? document.exitFullscreen() : stage.requestFullscreen()).catch(() => {});
-  document.addEventListener('fullscreenchange', () => { full.textContent = isFull() ? 'Exit full screen' : 'Full screen'; });
+  document.addEventListener('fullscreenchange', () => {
+    full.title = isFull() ? 'Leave full screen' : 'Full screen';
+    full.setAttribute('aria-label', full.title);
+  });
 }
 
 // ---- running, only while the network can be seen ----
 
-let last = 0, seen = true, shownDay = '';
+let last = 0, late = 0, seen = true, shown = '';
 function frame(now: number) {
   if (!seen) return;
   // Everything moves at the speed of 60 pictures a second, on any screen.
@@ -254,12 +357,17 @@ function frame(now: number) {
   last = now;
   while (ticks-- > 0) network.tick();
   network.draw();
-  const text = short(Math.trunc(machine.reading(dayNode)));
-  if (text !== shownDay) day.textContent = shownDay = text;
-  placeChart();
+  inspector.tick();
+  const { day } = network.machine, state = [day, network.playing, network.busy].join();
+  if (state !== shown) {
+    if (!shown.startsWith(`${day},`)) $('day-count').textContent = day.toLocaleString('en-US');
+    shown = state;
+    play.textContent = network.playing ? 'Pause' : 'Play';
+    $('exposed-note').hidden = day === 0;
+    $<HTMLButtonElement>('csv').disabled = day === 0;
+  }
   requestAnimationFrame(frame);
 }
-let late = 0;
 new IntersectionObserver(([entry]) => {
   const now = entry!.isIntersecting;
   if (now && !seen) {

@@ -19,9 +19,6 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
-    "@fontsource-variable/overpass": "^6.0.0",
-    "@fontsource/arimo": "^6.0.0",
-    "@fontsource/open-sans": "^6.0.0",
-    "@fontsource/roboto-condensed": "^6.0.0"
+    "@fontsource-variable/overpass": "^6.0.0"
   }
 }
