@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Markov Chain Sim Explorer: look inside an epidemic model</title>
+<meta name="description" content="Look inside an epidemic model while it runs. 102 parts pass people along, day by day. Click any part to see its numbers over time.">
+<meta name="theme-color" content="#2f4b75">
+<link rel="canonical" href="https://mwmckenzie.github.io/markov-chain-sim-explorer-v3/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Markov Chain Sim Explorer">
+<meta property="og:description" content="Look inside an epidemic model while it runs. 102 parts pass people along, day by day. Click any part to see its numbers over time.">
+<meta property="og:url" content="https://mwmckenzie.github.io/markov-chain-sim-explorer-v3/">
+<meta property="og:image" content="https://mwmckenzie.github.io/markov-chain-sim-explorer-v3/docs/explorer.png">
+<meta property="og:image:alt" content="The network of the epidemic model, with thick dashes where many people are moving">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><radialGradient id="splitter" cy=".667" r=".67"><stop stop-color="#ff9700"/><stop offset="1" stop-color="#ff0039"/></radialGradient></svg>
+<header id="stage" class="stage">
+  <div id="view" class="view">
+    <canvas id="network" role="img" aria-label="The network of the epidemic model. The buttons run one day or seven days."></canvas>
+    <p id="hint" class="hint"><span class="mouse">Drag to move, Ctrl + scroll to zoom, click a part to look inside</span><span class="touch">Two fingers move and zoom, tap a part to look inside</span></p>
+    <div class="chips">
+      <button id="full" class="chip" type="button" hidden>Full screen</button>
+      <button id="all" class="chip" type="button">Whole network</button>
+    </div>
+
+    <button id="options" class="blue-button options" type="button" aria-expanded="false" aria-controls="options-panel"><svg viewBox="0 0 40 40" aria-hidden="true"><path fill-rule="evenodd" d="M2 4h36v32H2ZM6 8v24h28V8ZM9 29l7-10 5 6 4-4 6 8ZM12 11a3 3 0 1 1 0 6 3 3 0 0 1 0-6Z"/></svg><span>UI Options</span></button>
+    <section id="options-panel" class="box options-panel" aria-label="Size of the panels" hidden>
+      <h2>UI Scale</h2>
+      <button id="bigger" class="blue-button" type="button"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M17 2h6v15h15v6H23v15h-6V23H2v-6h15Z"/></svg><span>Increase</span></button>
+      <button id="smaller" class="blue-button" type="button"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M2 17h36v6H2Z"/></svg><span>Decrease</span></button>
+    </section>
+
+    <section id="legend" class="box legend" aria-label="Legend">
+      <svg id="legend-shapes" viewBox="0 0 450 650" role="img" aria-label="Node: white circle. Splitter: orange triangle. Sensor: light blue pentagon. Pump: green diamond. Source: green hexagon. Adjuster: pink outlined diamond. Dual sensor: pink pentagon. Sink: red hexagon. Connector: dashed line."></svg>
+      <button id="hide-legend" class="close" type="button" aria-label="Hide the legend"><svg viewBox="0 0 30 30" aria-hidden="true"><path d="M3 3l24 24M27 3L3 27"/></svg></button>
+    </section>
+    <button id="show-legend" class="blue-button show-legend" type="button" hidden><span>Show Legend</span></button>
+
+    <div class="right">
+      <p class="box count" role="status"><span>Step (Day)</span> <b id="day-count">0.0</b></p>
+      <section class="box simulation" aria-label="Simulation">
+        <h2>Simulation</h2>
+        <button id="step" class="blue-button" type="button"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M7 6l20 14L7 34ZM28 6h6v28h-6Z"/></svg><span>Step</span></button>
+        <button id="multi" class="blue-button" type="button"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M1 7l19 13L1 33ZM20 7l19 13-19 13Z"/></svg><span>Multi-Step</span></button>
+      </section>
+    </div>
+
+    <section id="chart" class="chart-panel" aria-label="Chart of the selected part" hidden>
+      <canvas id="plot" role="img"></canvas>
+      <button id="close-chart" class="close" type="button" aria-label="Close the chart"><svg viewBox="0 0 30 30" aria-hidden="true"><path d="M3 3l24 24M27 3L3 27"/></svg></button>
+    </section>
+    <a id="down" class="chip down" href="#how">How it works <span aria-hidden="true">↓</span></a>
+  </div>
+  <noscript><p class="noscript">The explorer needs JavaScript.</p></noscript>
+</header>
+
+<main>
+<section id="how" class="paper">
+  <div class="wrap">
+    <h1>Look inside an epidemic model while it runs</h1>
+    <p class="lead">Every day, 102 parts count people, split them up and pass them along. Together they make an outbreak.</p>
+    <ol class="steps">
+      <li><h3>Run it</h3><p><b>Step</b> runs one day, <b>Multi-Step</b> runs seven. Thick dashes show where many people are moving.</p></li>
+      <li><h3>Move around</h3><p>Drag to move. Hold <kbd>Ctrl</kbd> and scroll to zoom, or just scroll in full screen. On a phone, use two fingers.</p></li>
+      <li><h3>Look inside a part</h3><p>Click a part, then the <b>i</b> above it. A chart shows its numbers for every day so far.</p></li>
+      <li><h3>Rearrange it</h3><p>Drag a part to put it somewhere else, or click its lock to let it find its own place. On a phone, tap it first. Reload the page to start again.</p></li>
+    </ol>
+  </div>
+</section>
+
+<section class="blue">
+  <div class="wrap">
+    <h2>The whole machine</h2>
+    <p class="lead">The explorer opens near the middle of the network. This is all of it, and <b>Whole network</b> above shows it running. The busiest part is at the top left.</p>
+    <div class="picks" role="group" aria-label="Areas of the machine">
+      <button class="pick" type="button" data-area="all" aria-pressed="true">Everything</button>
+      <button class="pick" type="button" data-area="people" aria-pressed="false">People</button>
+      <button class="pick" type="button" data-area="infect" aria-pressed="false">Infection</button>
+      <button class="pick" type="button" data-area="test" aria-pressed="false">Testing</button>
+    </div>
+    <p id="say" class="say" aria-live="polite"></p>
+    <svg id="whole" class="whole" role="img" aria-label="Overview of the network: people and infection at the top left, testing at the bottom right"></svg>
+  </div>
+</section>
+
+<section class="paper">
+  <div class="wrap">
+    <h2>Eight kinds of parts</h2>
+    <p class="lead">Each one does a single simple job. Connectors join them into a network.</p>
+    <ul id="parts" class="parts"></ul>
+  </div>
+</section>
+
+<section class="blue">
+  <div class="wrap mini">
+    <div>
+      <h2>A small one to try</h2>
+      <p>A thousand people, and five of them have just been infected. The sensor counts who is infectious. The pump turns that number into new infections and moves people along.</p>
+      <p>The more infectious people, the harder the pump works, until too few people are left to infect. That is the whole outbreak.</p>
+      <div class="buttons"><button id="day" type="button" class="main">One day</button><button id="week" type="button">Seven days</button><button id="reset" type="button">Start again</button></div>
+    </div>
+    <div class="panel">
+      <svg id="small" viewBox="0 0 640 300" role="img" aria-label="A small machine: susceptible, exposed, infectious and recovered people, a sensor and a pump"></svg>
+      <svg id="small-chart" class="chart" viewBox="0 0 640 140" role="img" aria-label="Infectious people over time"></svg>
+    </div>
+  </div>
+</section>
+
+<section class="paper">
+  <div class="wrap">
+    <h2>Why it’s a Markov chain</h2>
+    <p class="lead">Where people go next depends only on where they are now, not on how they got there. That is a <a href="https://en.wikipedia.org/wiki/Markov_chain">Markov chain</a>. The groups follow the SEIR model of epidemics: susceptible, exposed, infectious, recovered.</p>
+    <p class="lead">It’s a model for exploring, not a forecast of a real disease.</p>
+  </div>
+</section>
+</main>
+
+<footer class="deep">
+  <div class="wrap">
+    <h2>Related projects</h2>
+    <ul class="links">
+      <li><a href="https://mwmckenzie.github.io/markov-chain-sim-explorer-v2/">Version 2</a><p>The Unity original from 2023. This version was rebuilt from it and runs the same model.</p></li>
+      <li><a href="https://mwmckenzie.github.io/markov-metro-prototype/">Markov Metro</a><p>The friendly version: the same kind of epidemic, drawn as a subway map.</p></li>
+      <li><a href="https://mwmckenzie.github.io/modeling-uncertainty/">Modeling Uncertainty</a><p>Where it began in 2020, with the same outbreak run 1,000 times.</p></li>
+      <li><a href="https://github.com/mwmckenzie/MarkovChainSim">MarkovChainSim</a><p>The source of the simulation engine.</p></li>
+    </ul>
+    <p class="end">Created by Matthew McKenzie. First made with Unity in 2023, rebuilt for the web in 2026. <a href="https://github.com/mwmckenzie/markov-chain-sim-explorer-v3">This page on GitHub</a></p>
+  </div>
+</footer>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

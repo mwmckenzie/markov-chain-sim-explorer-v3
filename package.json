@@ -1,0 +1,27 @@
+{
+  "name": "markov-chain-sim-explorer-v3",
+  "private": true,
+  "type": "module",
+  "version": "3.0.0",
+  "license": "GPL-3.0-only",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:browser": "node tests/browser.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "playwright-core": "^1.66.1",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@fontsource-variable/overpass": "^6.0.0",
+    "@fontsource/arimo": "^6.0.0",
+    "@fontsource/open-sans": "^6.0.0",
+    "@fontsource/roboto-condensed": "^6.0.0"
+  }
+}

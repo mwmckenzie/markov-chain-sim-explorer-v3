@@ -1,0 +1,110 @@
+:root{color-scheme:light;--blue:#2f4b75;--deep:#1b2d49;--panel:#383b40;--paper:#f3f5f7;--ink:#141d2b;
+--sensor:#00dcff}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--blue);color:var(--ink);font:17px/1.55 "Overpass Variable","Segoe UI",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,p,ol,ul,dl,dd{margin:0;padding:0}
+ol,ul{list-style:none}
+h1,h2{font-weight:800;line-height:1.08;letter-spacing:-.015em;text-wrap:balance;font-size:clamp(30px,4vw,50px)}
+h3{font-size:20px;line-height:1.2;font-weight:750;margin-bottom:6px}
+a{color:inherit;text-underline-offset:3px}
+:focus-visible{outline:3px solid #fff;outline-offset:3px;box-shadow:0 0 0 3px var(--ink)}
+kbd{font:inherit;font-size:.88em;border:1px solid currentColor;border-radius:5px;padding:1px 6px}
+
+/* The app. The panels keep the measures of the Unity version, times --s. */
+.stage{position:relative;background:var(--blue);color:#fff;--s:.5}
+.view{position:relative;overflow:clip;height:100vh;height:100dvh;background:#314d79;user-select:none;-webkit-user-select:none}
+#network{position:absolute;inset:0;display:block;width:100%;height:100%;cursor:grab;touch-action:pan-y}
+.stage:fullscreen .view{height:100%}
+.stage:fullscreen #network{touch-action:none}
+.box{position:absolute;margin:0;background:#383838e6;border:1px solid #9a9a9a;border-radius:calc(40px*var(--s));font-family:Arimo,sans-serif}
+.box h2{font:400 calc(32px*var(--s))/1.2 Arimo,sans-serif;letter-spacing:0;margin:0 0 calc(35px*var(--s))}
+.blue-button{display:flex;align-items:center;width:calc(260px*var(--s));height:calc(80px*var(--s));padding:0 0 0 calc(25px*var(--s));border:0;border-radius:calc(8px*var(--s));background:#1c5c92;color:#fff;font:400 calc(34px*var(--s))/1 "Roboto Condensed",sans-serif;cursor:pointer}
+.blue-button span{flex:1;text-align:center;padding:0 calc(20px*var(--s))}
+@media(hover:hover){.blue-button:hover{background:#2a74b3}}
+.blue-button:active{background:#174d7a}
+.blue-button svg{width:calc(38px*var(--s));height:calc(38px*var(--s));fill:#fff;flex:none}
+.close{position:absolute;display:grid;place-items:center;width:max(32px,60px*var(--s));height:max(32px,60px*var(--s));padding:0;border:0;border-radius:50%;background:none;cursor:pointer}
+.close svg{width:calc(30px*var(--s) + 2px);stroke:#8d99a9;stroke-width:4;fill:none}
+.close:hover{background:#647080}
+.close:hover svg{stroke:#fff}
+.options{position:absolute;right:calc(50px*var(--s));top:calc(50px*var(--s));width:calc(350px*var(--s));height:calc(101px*var(--s))}
+.options-panel{right:calc(50px*var(--s));top:calc(170px*var(--s));width:calc(350px*var(--s));height:calc(350px*var(--s));padding:calc(34px*var(--s));z-index:1}
+.options-panel .blue-button+.blue-button,.simulation .blue-button+.blue-button{margin-top:calc(22px*var(--s))}
+.legend{left:calc(40px*var(--s));bottom:calc(62px*var(--s));width:calc(450px*var(--s));height:calc(650px*var(--s))}
+.legend>svg{display:block;width:100%;height:100%;fill:#fff}
+.legend .close{right:calc(16px*var(--s));top:calc(14px*var(--s))}
+.legend-line{stroke:#fff;stroke-width:4;stroke-dasharray:14 10;animation:legend 1s linear infinite}
+@keyframes legend{to{stroke-dashoffset:-24}}
+.show-legend{position:absolute;left:calc(40px*var(--s));bottom:calc(62px*var(--s))}
+.right .box{right:calc(50px*var(--s));width:calc(350px*var(--s))}
+.count{bottom:calc(449px*var(--s));height:calc(150px*var(--s));display:flex;align-items:center;justify-content:space-between;padding:0 calc(40px*var(--s)) 0 calc(20px*var(--s));font-size:calc(36px*var(--s));white-space:nowrap}
+.count b{font-weight:400;font-variant-numeric:tabular-nums}
+.simulation{bottom:calc(73px*var(--s));height:calc(350px*var(--s));padding:calc(34px*var(--s))}
+.chart-panel{position:absolute;left:0;top:0;width:min(900px*var(--s),100vw - 16px);aspect-ratio:3/2;background:#383838;border-radius:calc(40px*var(--s));will-change:transform}
+.chart-panel canvas{display:block;width:100%;height:100%;cursor:crosshair}
+.chart-panel .close{right:calc(10px*var(--s));top:calc(10px*var(--s))}
+.chip{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border:1px solid #ffffff8c;border-radius:9px;background:#1d5c96;color:#fff;font:600 16px/1 "Overpass Variable","Segoe UI",sans-serif;text-decoration:none;cursor:pointer}
+@media(hover:hover){.chip:hover{background:#fff;color:var(--blue)}}
+.chips{position:absolute;top:16px;left:16px;display:flex;flex-wrap:wrap;gap:10px}
+.down{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);white-space:nowrap}
+.stage:fullscreen .down{display:none}
+.hint{position:absolute;bottom:68px;left:20%;right:20%;text-align:center;font-size:16px;pointer-events:none;text-shadow:0 0 6px #314d79,0 0 6px #314d79}
+.hint .touch{display:none}
+.noscript{padding:20px}
+@media(pointer:coarse){.hint .mouse{display:none}.hint .touch{display:inline}}
+@media(max-width:700px),(max-height:440px){
+.chips{top:8px;left:8px;gap:8px;max-width:calc(100% - 200px)}
+.chip{min-height:40px;padding:0 12px;font-size:14px}
+.down{left:8px;transform:none}
+.show-legend{left:8px;bottom:62px}
+.hint{bottom:auto;top:112px;left:5%;right:5%;font-size:14px}
+}
+
+/* Sections */
+.wrap{max-width:1240px;margin:auto;padding:clamp(48px,7vw,96px) max(5vw,18px)}
+.blue{color:#fff;background:var(--blue)}
+.paper{background:var(--paper)}
+.deep{background:var(--deep);color:#fff}
+.lead{font-size:clamp(18px,1.6vw,21px);margin-top:14px;max-width:42em}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:32px;margin-top:44px}
+.steps li{border-top:5px dashed var(--ink);padding-top:18px}
+button.pick,.buttons button{min-height:48px;padding:0 20px;border:2px solid #fff;border-radius:9px;background:transparent;color:#fff;font:700 17px/1 "Overpass Variable","Segoe UI",sans-serif;cursor:pointer}
+button.pick:hover,.buttons button:hover,button.pick[aria-pressed=true],.buttons .main{background:#fff;color:var(--deep)}
+.picks,.buttons{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}
+
+.whole{display:block;width:100%;height:auto;margin-top:26px}
+.whole line,.whole polyline{fill:none;stroke:#fff;stroke-width:3;opacity:.22;vector-effect:none}
+.whole .people{stroke-width:6;stroke-dasharray:16 12;opacity:.75}
+.whole .off{opacity:.13!important}
+.whole .part{transition:opacity .3s}
+.whole .part:hover>:last-of-type{stroke:#fff}
+.say{min-height:3.2em;max-width:46em;margin-top:18px}
+
+.parts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:36px 28px;margin-top:44px}
+.parts li{display:grid;grid-template-columns:56px 1fr;gap:14px;align-items:start}
+.parts svg{width:56px;height:56px}
+.panel .shape{stroke:#0c1420;stroke-width:5;stroke-linejoin:round}
+.panel .node{fill:#fff}.panel .pump{fill:#00f053}.panel .sensor{fill:#00dcff}
+
+.mini{display:grid;grid-template-columns:5fr 7fr;gap:clamp(28px,5vw,64px);align-items:center}
+.mini h2+p,.mini p+p{margin-top:16px}
+.panel{background:var(--panel);border:1px solid #9aa0a8;border-radius:20px;padding:clamp(14px,2.4vw,28px)}
+.panel svg{display:block;width:100%;height:auto;overflow:visible}
+.panel text{fill:#fff;font:600 17px "Overpass Variable","Segoe UI",sans-serif;text-anchor:middle}
+.panel .num{fill:#111;font-weight:800;font-size:21px;font-variant-numeric:tabular-nums}
+.panel .val{font-weight:800;font-variant-numeric:tabular-nums}
+.flow{stroke:#fff;fill:none;stroke-dasharray:9 8;animation:flow .8s linear infinite}
+.read{stroke:#9ed8e6;stroke-width:1.5;fill:none}
+@keyframes flow{to{stroke-dashoffset:-17}}
+.chart{margin-top:14px;border-top:1px solid #7b8088;padding-top:12px}
+.chart path{fill:none;stroke:var(--sensor);stroke-width:3}
+.chart text{font-size:15px;font-weight:500;text-anchor:start}
+
+.links{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:32px;margin:34px 0 52px}
+.links a{font-size:21px;font-weight:750}
+.end{font-size:15px}
+@media(max-width:900px){.steps,.parts,.links{grid-template-columns:1fr 1fr}.mini{grid-template-columns:1fr}}
+@media(max-width:600px){.steps,.parts,.links{grid-template-columns:1fr}.panel text{font-size:21px}.panel .num{font-size:24px}.chart text{font-size:20px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.flow,.legend-line{animation:none}}
