@@ -45,6 +45,8 @@ const SPECIAL: Record<string, string> = {
   'source Step Length': 'Days per step',
   'source Asymp InfectiousPeriod': 'Asymptomatic infectious period',
   'dual StepLengthToAsympInfectiousPeriod Proportion': 'Step ÷ infectious period',
+  'source Vaccination Rate': 'Vaccination rate',
+  'dual VaccinationRateToPositiveTests Product': 'Vaccination rate × positive tests',
   'sink AsympRecov ConvRate': 'Asymptomatic recovery rate',
 };
 
@@ -72,6 +74,12 @@ export function readable(kind: Kind, label: string, tests?: string): string {
       const what = /FalseNeg$/.test(first) ? 'false negatives' : /FalsePos$/.test(first) ? 'false positives' : /Pos$/.test(first) ? 'positives' : 'test results';
       return capital(`${count}${g.word} ${what}`);
     }
+    case 'VaccinationRate':
+      return capital(`${g.word} vaccination rate today`);
+    case 'Vaccination':
+      return capital(`${g.word} vaccination`);
+    case 'Vaccinations':
+      return capital(`vaccinated ${g.word} people`);
     case 'Transmission':
       return capital(`${g.word} spread`);
     case 'Transmissions':

@@ -1,15 +1,19 @@
 import '@fontsource-variable/overpass/wght.css';
 import './styles.css';
 import { Inspector } from './inspector';
-import { Machine, drawEach } from './machine';
+import { drawEach } from './machine';
+import type { Machine } from './machine';
 import { model } from './model';
 import type { Kind } from './model';
-import { Network, withSettings } from './network';
+import { Network } from './network';
 import type { Insets, Speed } from './network';
 import { overview } from './overview';
 import { dice } from './random';
+import { exposed, newMachine, settings, spread } from './settings';
+import type { Setting } from './settings';
 import { icon, KINDS } from './shapes';
 import { smallMachine } from './small';
+import { Tuner } from './tuner';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const all = <T extends HTMLElement = HTMLElement>(what: string) => [...document.querySelectorAll<T>(what)];
@@ -18,22 +22,17 @@ const isFull = () => document.fullscreenElement === stage;
 
 // ---- the model and its settings ----
 
-const ORIGINAL = { spread: 1, exposed: 10 };
-const settings = { ...ORIGINAL };
-const RATES = model.parts.flatMap((p, i) => (p.kind === 'source' && p.label.endsWith('TransmissionRate') ? [i] : []));
 let seed = 0;
-function newMachine(): Machine {
+function makeMachine(): Machine {
   if (!seed || !$<HTMLInputElement>('repeat').checked) seed = 1 + Math.floor(Math.random() * 1e9);
-  const machine = new Machine(withSettings(settings.exposed), drawEach(dice(seed)));
-  for (const i of RATES) machine.state[i]!.pool = Math.fround(model.parts[i]!.pool! * settings.spread);
-  return machine;
+  return newMachine(drawEach(dice(seed)));
 }
-const network = new Network(canvas, model, newMachine());
+const network = new Network(canvas, model, makeMachine());
 Object.assign(canvas, { network }); // for the browser test
 
 const play = $('play'), step = $<HTMLButtonElement>('step'), multi = $<HTMLButtonElement>('multi'), length = $<HTMLInputElement>('length');
 function reset() {
-  network.reset(newMachine());
+  network.reset(makeMachine());
   inspector.refresh();
   showSettings();
 }
@@ -63,30 +62,49 @@ $('longer').onclick = () => setLength(LENGTHS.find((d) => d > stepDays) ?? 365);
 length.onchange = () => setLength(length.valueAsNumber);
 setLength(7);
 
-const spread = $<HTMLInputElement>('spread'), exposed = $<HTMLInputElement>('exposed');
+const times = $<HTMLInputElement>('spread'), people = $<HTMLInputElement>('exposed');
 function showSettings() {
-  spread.value = String(settings.spread);
-  exposed.value = String(settings.exposed);
-  $('spread-now').textContent = `${settings.spread.toFixed(2).replace(/\.?0+$/, '')}×`;
-  $('exposed-note').hidden = network.machine.day === 0;
-  $<HTMLButtonElement>('original').disabled = settings.spread === ORIGINAL.spread && settings.exposed === ORIGINAL.exposed;
+  const late = network.machine.day > 0;
+  times.value = String(spread.value);
+  people.value = String(exposed.value);
+  $('spread-now').textContent = `${spread.value.toFixed(2).replace(/\.?0+$/, '')}×`;
+  $('exposed-note').hidden = !late;
+  $('tuner-reset').hidden = !late;
+  $<HTMLButtonElement>('original').disabled = $<HTMLButtonElement>('tuner-original').disabled = spread.value === 1 && settings.every((s) => s.value === s.start);
 }
-function setSpread(times: number) {
-  settings.spread = times;
-  for (const i of RATES) network.machine.state[i]!.pool = Math.fround(model.parts[i]!.pool! * settings.spread);
+/** Gives changed settings (or all) to the machine. People at the start only count before the first day. */
+function apply(changed: Setting | null) {
+  for (const s of changed && changed.kind !== 'node' ? [changed] : settings) s.apply(network.machine);
   showSettings();
 }
-spread.oninput = () => setSpread(spread.valueAsNumber);
-function setExposed(people: number) {
-  settings.exposed = Math.min(10000, Math.max(1, Math.round(people) || ORIGINAL.exposed));
-  if (network.machine.day === 0 && !network.busy) reset();
-  else showSettings();
+const tuner = new Tuner(network, view, () => ({ top: 70, bottom: dockSpace() }), apply, (i) => {
+  if (view.clientWidth < 700) openTuner(false);
+  select(i);
+  network.goTo(i, free());
+});
+function openTuner(open: boolean) {
+  if (open && view.clientWidth < 700) {
+    select(null);
+    setPanel(false);
+  }
+  tuner.show(open);
+  if (!touched) network.showAll(free());
 }
-exposed.onchange = () => setExposed(exposed.valueAsNumber);
-$('original').onclick = () => {
-  setSpread(ORIGINAL.spread);
-  setExposed(ORIGINAL.exposed);
+times.oninput = () => {
+  spread.value = times.valueAsNumber;
+  apply(null);
 };
+people.onchange = () => {
+  tuner.set(exposed, Math.max(1, people.valueAsNumber || exposed.start));
+  tuner.release();
+};
+$('original').onclick = $('tuner-original').onclick = () => {
+  spread.value = 1;
+  tuner.original();
+};
+$('tuner-reset').onclick = reset;
+$('tune').onclick = () => openTuner(!tuner.open);
+$('tuner-close').onclick = () => openTuner(false);
 for (const b of all('[data-speed]')) {
   b.onclick = () => {
     network.speed = b.dataset.speed as Speed;
@@ -107,11 +125,12 @@ $('csv').onclick = () => {
 
 // ---- the selected part ----
 
-const inspector = new Inspector(network, view, () => ({ top: 70, bottom: dockSpace() }), (i) => {
+const inspector = new Inspector(network, view, () => ({ top: 70, bottom: dockSpace(), right: tuner.open && $('tuner').offsetLeft > view.clientWidth / 2 ? view.clientWidth - $('tuner').offsetLeft - 12 : 0 }), (i) => {
   select(i);
   if (i !== null) network.goTo(i, free());
 });
 function select(i: number | null) {
+  if (i !== null && view.clientWidth < 700) tuner.show(false);
   network.selected = i;
   inspector.show(i);
 }
@@ -139,8 +158,8 @@ const dockSpace = () => view.clientHeight - dock.offsetTop + 14;
 /** What the panels leave free, with room for names at the right. */
 function free(): Insets {
   const W = view.clientWidth, small = W < 700, beside = !small && !panel.hidden && panel.offsetWidth < W * 0.4;
-  const right = small || !inspector.open || $('inspector').offsetLeft < W / 2 ? 0 : W - $('inspector').offsetLeft;
-  return { top: 84, bottom: small && inspector.open ? view.clientHeight - $('inspector').offsetTop + 20 : dockSpace() + (hint.hidden ? 14 : 44), left: beside ? panel.offsetLeft + panel.offsetWidth + 36 : small ? 56 : 60, right: right ? right + 30 : small ? 62 : 130 };
+  const right = small ? 0 : Math.max(0, ...[$('inspector'), $('tuner')].filter((e) => !e.hidden && e.offsetLeft > W / 2).map((e) => W - e.offsetLeft)), sheet = small && [$('inspector'), $('tuner')].find((e) => !e.hidden);
+  return { top: 84, bottom: sheet ? view.clientHeight - sheet.offsetTop + 20 : dockSpace() + (hint.hidden ? 14 : 44), left: beside ? panel.offsetLeft + panel.offsetWidth + 130 : small ? 70 : 170, right: right ? right + 110 : small ? 62 : 130 };
 }
 function setPanel(open: boolean) {
   panel.hidden = !open;
@@ -149,7 +168,7 @@ function setPanel(open: boolean) {
 $('hide').onclick = () => { setPanel(false); $('show').focus({ preventScroll: true }); };
 $('show').onclick = () => { setPanel(true); $('hide').focus({ preventScroll: true }); };
 
-const tabs = all('[role=tab]');
+const tabs = all('#panel [role=tab]');
 function openTab(tab: HTMLElement) {
   for (const t of tabs) {
     t.setAttribute('aria-selected', String(t === tab));
@@ -206,6 +225,7 @@ fold.onclick = () => {
 let touched = false; // once the view was moved, it is left alone
 function layout() {
   network.resize();
+  tuner.settle();
   inspector.settle();
   if (!touched) network.showAll(free(), true);
 }
@@ -332,7 +352,9 @@ canvas.addEventListener('touchend', lift, { passive: false });
 canvas.addEventListener('touchcancel', lift);
 
 addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && !isFull()) select(null);
+  if (e.key !== 'Escape' || isFull()) return;
+  if (inspector.open) select(null);
+  else if (tuner.open) openTuner(false);
 });
 
 // ---- full screen ----
@@ -363,7 +385,7 @@ function frame(now: number) {
     if (!shown.startsWith(`${day},`)) $('day-count').textContent = day.toLocaleString('en-US');
     shown = state;
     play.textContent = network.playing ? 'Pause' : 'Play';
-    $('exposed-note').hidden = day === 0;
+    $('exposed-note').hidden = $('tuner-reset').hidden = day === 0;
     $<HTMLButtonElement>('csv').disabled = day === 0;
   }
   requestAnimationFrame(frame);

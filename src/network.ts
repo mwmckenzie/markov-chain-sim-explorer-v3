@@ -16,8 +16,8 @@ const FONT = '"Overpass Variable", "Segoe UI", sans-serif';
 export const BACKGROUND = '#2f4b75';
 
 export type Speed = 'slow' | 'normal' | 'fast';
-/** Pictures (of 60 a second) for each phase of a day. Fast runs a whole day in every picture. */
-const PACE: Record<Speed, number> = { slow: 5, normal: 1, fast: 0 };
+/** Pictures (of 60 a second) for each phase of a day, or for a whole day when it runs fast. */
+const PACE: Record<Speed, number> = { slow: 10, normal: 2, fast: 2 };
 
 interface Dot {
   kind: Kind;
@@ -66,7 +66,7 @@ export interface Insets { top: number; right: number; bottom: number; left: numb
 export class Network {
   readonly dots: Dot[];
   readonly options = { names: true, values: true, numbers: true, motion: true };
-  speed: Speed = 'normal';
+  speed: Speed = 'slow';
   /** runs on and on */
   playing = false;
   selected: number | null = null;
@@ -596,13 +596,4 @@ export class Network {
     g.font = `700 ${s}px ${FONT}`;
     g.fillText(value, x1 - 11, (y0 + y1) / 2 + 1);
   }
-}
-
-/** The model with other settings than the original ones. */
-export function withSettings(exposed: number): Model {
-  const parts = model.parts.map((p) => ({ ...p })), of = (label: string) => parts.find((p) => p.kind === 'node' && p.label === label)!;
-  const e = of('Exposed Population'), s = of('Susceptible Population');
-  s.pool! += e.pool! - exposed;
-  e.pool = exposed;
-  return { ...model, parts };
 }

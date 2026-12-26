@@ -22,7 +22,7 @@ export class Inspector {
   private before: { x: number; y: number; w: number; h: number } | null = null;
   private written = '';
 
-  constructor(private readonly network: Network, private readonly view: HTMLElement, private readonly free: () => { bottom: number; top: number }, private readonly select: (i: number | null) => void) {
+  constructor(private readonly network: Network, private readonly view: HTMLElement, private readonly free: () => { bottom: number; top: number; right: number }, private readonly select: (i: number | null) => void) {
     for (const [kind, name] of KINDS) {
       const group = document.createElement('optgroup');
       group.label = `${name}s`;
@@ -164,14 +164,14 @@ export class Inspector {
   /** Puts the window where it was left, or at the right, always inside the view. */
   settle() {
     if (!this.open) return;
-    const W = this.view.clientWidth, H = this.view.clientHeight, { top, bottom } = this.free(), em = parseFloat(getComputedStyle(this.box).fontSize);
+    const W = this.view.clientWidth, H = this.view.clientHeight, { top, bottom, right } = this.free(), em = parseFloat(getComputedStyle(this.box).fontSize);
     if (this.narrow) {
       const h = Math.min(this.place?.h ?? 20 * em, H - bottom - top);
       this.box.style.cssText = `left:8px;top:${H - bottom - h}px;width:${W - 16}px;height:${h}px`;
       return;
     }
     const w = 28 * em, h = Math.min(27 * em, H - top - bottom);
-    const p = this.place ?? { x: W - w - 24, y: Math.max(top, H - bottom - h), w, h };
+    const p = this.place ?? { x: W - w - 24 - right, y: Math.max(top, H - bottom - h), w, h };
     p.w = Math.min(p.w, W - 16);
     p.h = Math.min(p.h, H - 16);
     p.x = Math.min(Math.max(8, p.x), W - p.w - 8);

@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Markov Chain Sim Explorer: look inside an epidemic model</title>
-<meta name="description" content="Look inside an epidemic model while it runs. 102 parts pass people along, day by day. Click any part to see its numbers over time.">
+<meta name="description" content="Look inside an epidemic model while it runs. 110 parts pass people along, day by day. Click any part to see its numbers over time.">
 <meta name="theme-color" content="#2f4b75">
 <link rel="canonical" href="https://mwmckenzie.github.io/markov-chain-sim-explorer-v3/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Markov Chain Sim Explorer">
-<meta property="og:description" content="Look inside an epidemic model while it runs. 102 parts pass people along, day by day. Click any part to see its numbers over time.">
+<meta property="og:description" content="Look inside an epidemic model while it runs. 110 parts pass people along, day by day. Click any part to see its numbers over time.">
 <meta property="og:url" content="https://mwmckenzie.github.io/markov-chain-sim-explorer-v3/">
 <meta property="og:image" content="https://mwmckenzie.github.io/markov-chain-sim-explorer-v3/docs/explorer.png">
 <meta property="og:image:alt" content="The network of the epidemic model, with thick dashes where many people are moving">
@@ -47,11 +47,12 @@
         <p class="line"><svg viewBox="0 0 48 12" aria-hidden="true"><path class="quiet" d="M4 6h40"/></svg>A number is passed on</p>
       </div>
       <div id="model" role="tabpanel" aria-labelledby="tab-model" hidden>
-        <div class="row"><span id="l-speed">Speed</span><div class="choice" role="group" aria-labelledby="l-speed"><button type="button" data-speed="slow" aria-pressed="false">Slow</button><button type="button" data-speed="normal" aria-pressed="true">Normal</button><button type="button" data-speed="fast" aria-pressed="false">Fast</button></div></div>
+        <div class="row"><span id="l-speed">Speed</span><div class="choice" role="group" aria-labelledby="l-speed"><button type="button" data-speed="slow" aria-pressed="true">Slow</button><button type="button" data-speed="normal" aria-pressed="false">Normal</button><button type="button" data-speed="fast" aria-pressed="false">Fast</button></div></div>
         <label class="row"><span>Days per long step</span><input id="length" type="number" min="2" max="365" value="7" inputmode="numeric"></label>
         <label class="row tall"><span>How easily it spreads <output id="spread-now">1×</output></span><input id="spread" type="range" min="0.5" max="2" step="0.05" value="1"></label>
         <label class="row"><span>Exposed at the start<small id="exposed-note" hidden>used after a reset</small></span><input id="exposed" type="number" min="1" max="10000" value="10" inputmode="numeric"></label>
         <label class="row"><span>Repeat the same run<small>after every reset</small></span><input id="repeat" class="switch" type="checkbox" role="switch"></label>
+        <div class="row buttons2"><button id="tune" class="btn wide" type="button" aria-controls="tuner">All settings…</button></div>
         <div class="row buttons2"><button id="original" class="btn" type="button" disabled>Original settings</button><button id="csv" class="btn" type="button" disabled>Download CSV</button></div>
       </div>
       <div id="look" role="tabpanel" aria-labelledby="tab-look" hidden>
@@ -59,7 +60,7 @@
         <label class="row"><span>Numbers</span><input data-option="values" class="switch" type="checkbox" role="switch" checked></label>
         <label class="row"><span>Lines that pass on numbers</span><input data-option="numbers" class="switch" type="checkbox" role="switch" checked></label>
         <label class="row"><span>Moving dashes</span><input data-option="motion" class="switch" type="checkbox" role="switch" checked></label>
-        <div class="row"><span id="l-size">Size of the panels</span><div class="choice" role="group" aria-labelledby="l-size"><button type="button" data-size="0.875" aria-label="Small" aria-pressed="false">S</button><button type="button" data-size="1" aria-label="Medium" aria-pressed="true">M</button><button type="button" data-size="1.2" aria-label="Large" aria-pressed="false">L</button></div></div>
+        <div class="row"><span id="l-size">Size of the panels</span><div class="choice" role="group" aria-labelledby="l-size"><button type="button" data-size="0.875" aria-label="Small" aria-pressed="true">S</button><button type="button" data-size="1" aria-label="Medium" aria-pressed="false">M</button><button type="button" data-size="1.2" aria-label="Large" aria-pressed="false">L</button></div></div>
         <div class="row buttons2"><button id="tidy" class="btn" type="button">Put parts back</button></div>
       </div>
     </section>
@@ -76,6 +77,13 @@
         <div class="stepper"><button id="less" type="button" aria-label="Fewer days"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg></button><button id="multi" type="button">7 days</button><button id="longer" type="button" aria-label="More days"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12M12 6v12"/></svg></button></div>
         <button id="reset-model" class="btn" type="button">Reset</button>
       </div>
+    </section>
+
+    <section id="tuner" class="card tuner" aria-label="All settings" hidden>
+      <div id="tuner-grip" class="grip"><h2>All settings</h2><button id="tuner-close" class="tool" type="button" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+      <div id="tuner-tabs" class="tabs" role="tablist" aria-label="Kinds of parts"></div>
+      <div id="tuner-pages" class="pages"></div>
+      <div class="foot"><p id="tuner-total">Total <b id="tuner-sum"></b></p><button id="tuner-reset" class="btn" type="button" hidden title="Start again with these people">Reset now</button><button id="tuner-original" class="btn" type="button" disabled>Original settings</button></div>
     </section>
 
     <section id="inspector" class="card inspector" aria-label="Selected part" hidden>
@@ -104,12 +112,12 @@
 <section id="how" class="paper">
   <div class="wrap">
     <h1>Look inside an epidemic model while it runs</h1>
-    <p class="lead">Every day, 102 parts count people, split them up and pass them along. Together they make an outbreak.</p>
+    <p class="lead">Every day, 110 parts count people, split them up and pass them along. Together they make an outbreak.</p>
     <ol class="steps">
       <li><h3>Run it</h3><p><b>Play</b> keeps going, or run one day or a week at a time. Thick dashes show where many people are moving.</p></li>
       <li><h3>Move around</h3><p>Drag to move. Hold <kbd>Ctrl</kbd> and scroll to zoom, or just scroll in full screen. On a phone, use two fingers.</p></li>
       <li><h3>Look inside a part</h3><p>Click a part for its chart. Drag the window by its title, make it larger at any edge, and compare it with other parts.</p></li>
-      <li><h3>Change it</h3><p>Under <b>Model</b>, make the disease spread faster or start with more people exposed. Drag parts to rearrange them. On a phone, tap a part first.</p></li>
+      <li><h3>Change it</h3><p>Under <b>Model</b>, make the disease spread faster, or open <b>All settings</b> for a slider for everything. Drag parts to rearrange them. On a phone, tap a part first.</p></li>
     </ol>
   </div>
 </section>
@@ -123,6 +131,7 @@
       <button class="pick" type="button" data-area="people" aria-pressed="false">People</button>
       <button class="pick" type="button" data-area="infect" aria-pressed="false">Infection</button>
       <button class="pick" type="button" data-area="test" aria-pressed="false">Testing</button>
+      <button class="pick" type="button" data-area="vaccine" aria-pressed="false">Vaccination</button>
     </div>
     <p id="say" class="say" aria-live="polite"></p>
     <svg id="whole" class="whole" role="img" aria-label="Overview of the network: people and infection at the top left, testing at the bottom right"></svg>
@@ -165,7 +174,7 @@
   <div class="wrap">
     <h2>Related projects</h2>
     <ul class="links">
-      <li><a href="https://mwmckenzie.github.io/markov-chain-sim-explorer-v2/">Version 2</a><p>The Unity original from 2023. This version was rebuilt from it and runs the same model.</p></li>
+      <li><a href="https://mwmckenzie.github.io/markov-chain-sim-explorer-v2/">Version 2</a><p>The Unity original from 2023. This version was rebuilt from it and adds vaccination.</p></li>
       <li><a href="https://mwmckenzie.github.io/markov-metro-prototype/">Markov Metro</a><p>The friendly version: the same kind of epidemic, drawn as a subway map.</p></li>
       <li><a href="https://mwmckenzie.github.io/modeling-uncertainty/">Modeling Uncertainty</a><p>Where it began in 2020, with the same outbreak run 1,000 times.</p></li>
       <li><a href="https://github.com/mwmckenzie/MarkovChainSim">MarkovChainSim</a><p>The source of the simulation engine.</p></li>

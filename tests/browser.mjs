@@ -26,7 +26,10 @@ async function open(options) {
   await page.goto(SITE);
   await page.waitForFunction(() => document.querySelector('#network')?.network && document.fonts.status === 'loaded');
   await page.waitForTimeout(300);
-  return { page, context, errors };
+  // Most checks run fast, to save time.
+  const speed = await net(page, 'n.speed');
+  await net(page, "(n.speed = 'fast')");
+  return { page, context, errors, speed };
 }
 const net = (p, f, arg) => p.evaluate(([f, arg]) => new Function('n', 'arg', `return ${f}`)(document.querySelector('#network').network, arg), [f, arg]);
 const place = (p, name) => net(p, "(() => { const d = n.dots.find((d) => d.name === arg); return n.toScreen(d.x, d.y) })()", name);
@@ -51,8 +54,11 @@ const day = (p) => net(p, 'n.machine.day');
 const desktop = { viewport: { width: 1600, height: 900 } };
 
 async function running() {
-  const { page: p, context, errors } = await open(desktop);
+  const { page: p, context, errors, speed } = await open(desktop);
   check('starts at day 0', (await p.innerText('#day-count')) === '0');
+  const paces = await net(p, "(() => { const m = n.machine, all = ['slow', 'normal', 'fast'].map((s) => { n.speed = s; n.run(10); let k = 0; while (n.busy && k < 1e4) { n.tick(); k++; } return k / 10; }); n.reset(m); m.day -= 30; for (const s of m.state) s.history.length = 0; return all })()");
+  check('a day takes 1 second, a fifth, or a thirtieth', paces.every((v, i) => Math.abs(v / [60, 12, 2][i] - 1) < 0.1), paces.join());
+  await p.click('#reset-model');
   // The second click is ignored, because the first day is still running.
   await p.evaluate(() => { document.querySelector('#step').click(); document.querySelector('#multi').click(); });
   await p.waitForTimeout(500);
@@ -67,9 +73,10 @@ async function running() {
   await p.press('#length', 'Tab');
   check('also to any number', (await p.innerText('#multi')) === '45 days');
 
+  check('starts slowly, with small panels', speed === 'slow' && (await p.getAttribute('[data-speed=slow]', 'aria-pressed')) === 'true' && (await p.getAttribute('[data-size="0.875"]', 'aria-pressed')) === 'true');
   await p.click('[data-speed=fast]');
   await p.click('#play');
-  await p.waitForTimeout(700);
+  await p.waitForTimeout(1200);
   await p.click('#play');
   await p.waitForTimeout(100);
   const stopped = await day(p);
@@ -94,7 +101,7 @@ async function running() {
   await p.click('#csv');
   const { readFileSync } = await import('node:fs');
   const rows = readFileSync(await (await file).path(), 'utf8').split('\r\n');
-  check('the numbers can be downloaded', rows.length === 91 && rows[0].split(',').length === 103 && rows[90].startsWith('90,'), `${rows.length - 1} days`);
+  check('the numbers can be downloaded', rows.length === 91 && rows[0].split(',').length === 111 && rows[90].startsWith('90,'), `${rows.length - 1} days`);
 
   await p.fill('#exposed', '500');
   await p.press('#exposed', 'Tab');
@@ -107,6 +114,31 @@ async function running() {
   await p.screenshot({ path: `${out}/model.png` });
   await p.click('#original');
   check('Original settings puts them back', (await p.inputValue('#exposed')) === '10' && (await p.inputValue('#spread')) === '1' && (await p.isDisabled('#original')));
+
+  await p.click('#reset-model');
+  await p.click('#tune');
+  await p.locator('[aria-label="Not infected: Vaccinated people"][type=range]').fill('30000');
+  const pools = () => net(p, "[143, 22, 199, 119].map((i) => n.machine.state[i].pool)");
+  const people = await pools();
+  check('moving a group makes the others follow', people[2] === 30000 && people[3] === 10 && people[0] + people[1] === 69990, people.join());
+  await p.screenshot({ path: `${out}/settings.png` });
+  await p.click('[aria-label="Hold Susceptible people"]');
+  await p.locator('[aria-label="Not infected: Recovered people"][type=number]').fill('60000');
+  await p.press('[aria-label="Not infected: Recovered people"][type=number]', 'Tab');
+  const later = await pools();
+  check('a held group stays', later[0] === people[0] && later[1] === 60000 && later.reduce((a, b) => a + b) === 100000, later.join());
+  for (const kind of ['source', 'splitter', 'adjuster']) {
+    await p.click(`#tune-${kind}`);
+    await p.waitForTimeout(100);
+    await p.screenshot({ path: `${out}/settings-${kind}.png` });
+  }
+  await p.click('#tune-splitter');
+  await p.locator('[aria-label="Course of the disease: Deaths after critical care"][type=range]').fill('40');
+  check('a chance works at once', Math.abs((await net(p, 'n.machine.state[33].chance')) - 0.4) < 1e-6);
+  await p.click('#tuner-original');
+  check('Original settings resets all', (await pools()).join() === '37768,62222,0,10' && (await net(p, 'n.machine.state[33].chance')) < 1e-5);
+  await p.click('#tuner-close');
+  check('the settings window closes', await p.isHidden('#tuner'));
 
   await p.click('#fold');
   check('the controls fold away', (await p.isHidden('#step')) && (await p.isVisible('#play')));

@@ -13,7 +13,7 @@ a{color:inherit;text-underline-offset:3px}
 kbd{font:inherit;font-size:.88em;border:1px solid currentColor;border-radius:5px;padding:1px 6px}
 
 /* The app. Everything on top of the network is measured in em, so that --ui makes it larger or smaller. */
-.stage{position:relative;background:var(--blue);color:#fff;--ui:1;--card:#14203a;--edge:#ffffff24;--soft:#b7c5da;--orange:#ffa24a}
+.stage{position:relative;background:var(--blue);color:#fff;--ui:.875;--card:#14203a;--edge:#ffffff24;--soft:#b7c5da;--orange:#ffa24a}
 .view{position:relative;overflow:clip;height:100vh;height:100dvh;font-size:calc(16px*var(--ui));line-height:1.35;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 .stage:fullscreen .view{height:100%}
 #network{position:absolute;inset:0;display:block;width:100%;height:100%;cursor:grab;touch-action:pan-y}
@@ -96,6 +96,40 @@ kbd{font:inherit;font-size:.88em;border:1px solid currentColor;border-radius:5px
 .hint .touch{display:none}
 @media(pointer:coarse){.hint .mouse{display:none}.hint .touch{display:inline}}
 
+.btn.wide{flex:1}
+.tuner{position:absolute;display:flex;flex-direction:column;padding:.55em 0 0;background:#18263e;overflow:clip}
+.tuner .grip,.tuner .tabs,.tuner .foot{flex:none;padding:0 1.1em;margin-right:0}
+.tuner .tabs{margin:.1em 0 0;gap:1.2em;overflow-x:auto}
+.tuner .tabs button{display:flex;align-items:center;gap:.35em;margin:0;padding:.65em 0}
+.tuner .tabs .icon{width:1.25em;height:1.25em}
+.pages{flex:1;min-height:0;overflow:auto;padding:.8em 1.1em 1em;overscroll-behavior:contain;scrollbar-color:#ffffff55 transparent}
+.pages>div>.soft{font-size:.94em}
+.pages fieldset{border:0;margin:1.1em 0 0;padding:0}
+.pages legend{padding:0;font-weight:750}
+.tune{display:grid;grid-template-columns:1fr auto auto 5.2em 1em;align-items:center;gap:0 .45em;padding:.5em 0 .35em;border-bottom:1px solid var(--edge)}
+.tune .name{padding:.2em 0;border:0;background:none;text-align:left;text-decoration:underline transparent;text-underline-offset:3px}
+.tune .name:hover{text-decoration-color:currentColor}
+.tune small,.tune .unit{color:var(--soft);white-space:nowrap}
+.tune input[type=number]{width:100%;min-height:2em;padding:0 .5em;border:1px solid #ffffff40;border-radius:.5em;background:#ffffff10;text-align:right;appearance:textfield}
+.tune input[type=number]::-webkit-inner-spin-button{display:none}
+.tune input[type=range]{grid-column:1/-1;grid-row:2;width:100%;height:1.7em;margin:0;cursor:pointer;appearance:none;background:none}
+.tune input[type=range]::-webkit-slider-runnable-track{height:.36em;border-radius:1em;background:linear-gradient(90deg,#fff var(--at),#ffffff38 var(--at))}
+.tune input[type=range]::-moz-range-track{height:.36em;border-radius:1em;background:linear-gradient(90deg,#fff var(--at),#ffffff38 var(--at))}
+.tune input[type=range]::-webkit-slider-thumb{appearance:none;width:1.25em;height:1.25em;margin-top:-.45em;border-radius:50%;background:#fff;border:0;box-shadow:0 0 0 3px #18263e}
+.tune input[type=range]::-moz-range-thumb{width:1.25em;height:1.25em;border-radius:50%;background:#fff;border:0;box-shadow:0 0 0 3px #18263e}
+.tune:has(.hold) input[type=range]{grid-column:1/4}
+.tune .back,.tune .hold{display:grid;place-items:center;width:2em;height:2em;padding:0;border:0;border-radius:.5em;background:none;color:var(--soft)}
+.tune .back:hover,.tune .hold:hover{background:#ffffff24;color:#fff}
+.tune .back{grid-column:3;grid-row:1}.tune small{grid-column:2;grid-row:1}.tune input[type=number]{grid-column:4;grid-row:1}.tune .unit{grid-column:5;grid-row:1}
+.tune .hold{grid-column:4/6;grid-row:2;justify-self:end;width:auto;padding:0 .5em}
+.tune .hold svg{width:1.25em;height:1.25em}
+.tune .hold .shackle{transform:translate(0,-1px) rotate(28deg);transform-origin:15.5px 11px}
+.tune .hold[aria-pressed=true]{color:var(--orange)}
+.tune .hold[aria-pressed=true] .shackle{transform:none}
+.foot{display:flex;flex-wrap:wrap;align-items:center;gap:.6em;border-top:1px solid var(--edge);padding-block:.7em!important}
+.foot p{margin-right:auto}
+.foot .btn{min-height:2.4em;padding:0 .9em;font-size:.94em;margin-left:0}
+#tuner-total[hidden]+.btn[hidden]+.btn,#tuner-total[hidden]+.btn:not([hidden]){margin-left:auto}
 .inspector{position:absolute;display:flex;flex-direction:column;padding:.55em 1.1em .9em;background:#18263e;min-height:0;container-type:size}
 .grip{display:flex;align-items:center;gap:.15em;cursor:move;touch-action:none;margin-right:-.5em}
 .grip #part-icon{display:grid;margin-right:.45em}

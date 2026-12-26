@@ -1,5 +1,7 @@
+import layout from './data/layout.json';
 import data from './data/model.json';
 import { readable } from './names';
+import { withVaccination } from './vaccination';
 
 export type Kind = 'node' | 'connector' | 'splitter' | 'sensor' | 'pump' | 'source' | 'sink' | 'adjuster' | 'dual';
 
@@ -49,7 +51,9 @@ export interface Model {
 }
 
 /** The order of the parts is also the order in which they act, so it must not change. */
-export const model = data as unknown as Model;
+export const model = withVaccination(data as unknown as Model);
+// Places since the lines are curved. Parts that are not listed are where they were in version 2.
+for (const [i, [x, y]] of Object.entries(layout as unknown as Record<string, [number, number]>)) Object.assign(model.parts[Number(i)]!, { x, y });
 const sender = new Map(model.parts.flatMap((p) => (p.out ?? []).map((c) => [c, p] as const)));
 for (const p of model.parts) {
   if (p.x > -4000) p.clock = true;
