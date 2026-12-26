@@ -125,10 +125,14 @@ describe('Covid-19', () => {
   it('vaccinates more people at a higher rate, but never more than the daily limit', () => {
     const [none, some, many] = [0, 2, 20].map((rate) => history(run(4, 200, rate), 'Vaccinated people')) as [number[], number[], number[]];
     expect(Math.max(...none)).toBe(0);
-    expect(some.at(-1)).toBeGreaterThan(8000);
+    expect(some.at(-1)).toBeGreaterThan(3500);
     expect(many.at(-1)).toBeGreaterThan(some.at(-1)!);
     // 0.5% of 100,000, and a little for chance
     many.forEach((v, d) => expect(v - (many[d - 1] ?? 0)).toBeLessThan(620));
+  });
+  it('leaves recovered people their own protection, which lasts longer', () => {
+    const into = model.parts.filter((p) => p.kind === 'pump' && p.out!.some((c) => model.parts[c]!.to === part('Vaccinated people')));
+    expect(into.map((p) => model.parts[p.source!]!.name)).toEqual(['Susceptible people']);
   });
   it('keeps all people, and counts the vaccinated ones among everyone', () => {
     const m = run(5, 200);

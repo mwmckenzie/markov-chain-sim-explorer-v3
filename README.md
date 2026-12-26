@@ -1,6 +1,6 @@
 # Markov Chain Sim Explorer v3
 
-Look inside an epidemic model while it runs. 110 parts count people, split them up and pass them along, day by day. Click any part to see its numbers over time.
+Look inside an epidemic model while it runs. 107 parts count people, split them up and pass them along, day by day. Click any part to see its numbers over time.
 
 **[Open the explorer](https://mwmckenzie.github.io/markov-chain-sim-explorer-v3/)**
 
@@ -61,24 +61,26 @@ People at the start count from the next reset. Everything else works at once.
 
 ### Vaccinations
 
-Version 2 had a group for vaccinated people, but no way into it. Here susceptible and recovered people get vaccinated, and the more tests come back positive, the more want it:
+Version 2 had a group for vaccinated people, but no way into it. Here susceptible people get vaccinated, and the more tests come back positive, the more want it:
 
-> vaccinated in a day = vaccination rate × positive tests, for 100,000 people who could get one
+> chance of being vaccinated today = vaccination rate × positive tests ÷ 100,000
 
-The model follows that number with a delay of about a week, up to a limit of 0.5% of a group in a day. These are averages of four runs each:
+The model follows that number with a delay of about a week, up to a limit of 0.5% of the susceptible people in a day. Recovered people are left out on purpose: in this model they would swap their protection for one that wears off faster. These are averages of four runs each:
 
-| Vaccination rate | Vaccinated on day 200 | Infected in the first year |
+| Vaccination rate | Vaccinated on day 100 | Infected in the first year |
 | --- | --- | --- |
-| 0 | 0% | 94,400 |
-| 1 | 12% | 91,200 |
-| 2 | 15% | 88,900 |
-| **5** | **20%** | **85,900** |
-| 10 | 23% | 84,100 |
-| 20 | 25% | 82,400 |
+| 0 | 0% | 94,500 |
+| 1 | 3.8% | 90,700 |
+| 2 | 5.5% | 88,800 |
+| **5** | **7.5%** | **86,300** |
+| 10 | 9.1% | 84,400 |
+| 20 | 10.5% | 82,300 |
+
+The outbreak peaks after about eleven weeks, so most people are infected before their turn comes.
 
 ## Where the numbers come from
 
-The numbers stand for **Covid-19 before Omicron** (the original strain to Delta), because deaths, hospital stays and fading protection were measured best then. The model starts with 100,000 people who have never met the virus. Nobody wears a mask or stays home, so the outbreak is faster and larger than the real one was. To see the effect of such measures, turn down **How easily it spreads**: at 0.6×, about 42,500 people are infected in the first year instead of 85,900.
+The numbers stand for **Covid-19 before Omicron** (the original strain to Delta), because deaths, hospital stays and fading protection were measured best then. The model starts with 100,000 people who have never met the virus. Nobody wears a mask or stays home, so the outbreak is faster and larger than the real one was. To see the effect of such measures, turn down **How easily it spreads**: at 0.6×, about 43,300 people are infected in the first year instead of 86,300.
 
 | What | Number | Based on |
 | --- | --- | --- |
@@ -96,13 +98,13 @@ The numbers stand for **Covid-19 before Omicron** (the original strain to Delta)
 | Infections missed by a test | 85% while exposed, 20% later, 12% in the hospital | [Kucirka 2020][kucirka] and a [review of first tests][first] |
 | False alarms | 0.1% | [UK infection survey][ons]: more than 99.9% of healthy people test negative |
 | Tests | one infection in four is found | [CDC burden estimates][burden] |
-| Vaccinations | 5 for each positive test, at most 0.5% of people a day | roughly the US in 2021, and [its peak of 3.4 million doses a day][peak] |
+| Vaccinations | 5 for each positive test, at most 0.5% of susceptible people a day | roughly the US in 2021, and [its peak of 3.4 million doses a day][peak] |
 
 Some of these are weaker than others:
 
 - **Critical care:** in the model, people only die after critical care, so 49% of these patients die there. In real intensive care it was [about 36%][icu]; the rest died elsewhere.
 - **Severe cases** go straight from exposed to the hospital, as in version 2. The people they infect before that are counted there.
-- **Protection** is all or nothing here, and it only covers infection. Real protection from severe disease lasts much longer. Also, vaccinated recovered people lose protection as fast as other vaccinated people, while in reality having both protects best.
+- **Protection** is all or nothing here, and it only covers infection. Real protection from severe disease lasts much longer. In reality, having been infected and vaccinated protects best; the model knows only one kind at a time, so it vaccinates only susceptible people.
 - **How many tests** bring full testing is a guess, left as in version 2.
 - **Omicron** was very different. To come closer, try a higher spread, about 0.36% a day for immunity wearing off, and 0.9% for the vaccine.
 

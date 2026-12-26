@@ -138,7 +138,7 @@ export const settings: Setting[] = [
 
   ...groups.map(([g, covid]) => most('Most people tested a day', g, `${g} testing rate`, covid, [0, 0.5, 0.005])),
   ...groups.map(([g]) => full('Positive tests a day that bring full testing', g, `${g} testing rate`, [10, 'No data: the number of version 2'], [1, 200, 1])),
-  ...['Susceptible', 'Recovered'].map((g) => most('Most people vaccinated a day', g, `${g} vaccination rate today`, [0.005, 'US peak in April 2021: 3.4 million doses a day for 330 million people, two doses each'], [0, 0.05, 0.001], true)),
+  most('Vaccination', 'Most susceptible people vaccinated a day', 'Vaccination rate today', [0.005, 'US peak in April 2021: 3.4 million doses a day for 330 million people, two doses each'], [0, 0.05, 0.001], true),
 ];
 
 export const population = settings.filter((s) => s.kind === 'node');

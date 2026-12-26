@@ -101,7 +101,7 @@ async function running() {
   await p.click('#csv');
   const { readFileSync } = await import('node:fs');
   const rows = readFileSync(await (await file).path(), 'utf8').split('\r\n');
-  check('the numbers can be downloaded', rows.length === 91 && rows[0].split(',').length === 111 && rows[90].startsWith('90,'), `${rows.length - 1} days`);
+  check('the numbers can be downloaded', rows.length === 91 && rows[0].split(',').length === 108 && rows[90].startsWith('90,'), `${rows.length - 1} days`);
 
   await p.fill('#exposed', '500');
   await p.press('#exposed', 'Tab');

@@ -12,7 +12,7 @@ export function overview() {
     all: [null, `${shown.length} parts and ${flows.filter((f) => !parts[f.from]!.clock).length} connections. Dashed lines carry people, thin lines carry numbers. Point at a part to see its name.`],
     people: [[-7190, -5330, 60, 1130], 'Where people move from group to group: susceptible, exposed, infectious with or without symptoms, in the hospital, critical, recovered.'],
     infect: [[-7060, -6080, 700, 1470], 'Where new infections come from. The machine compares how many people are susceptible with how many are infectious, and four pumps move the newly infected.'],
-    vaccine: [[-7620, -6860, 150, 1060], 'Where people get vaccinated. The more tests come back positive, the more people want a vaccine, up to a daily limit. Splitters choose who gets one, and two pumps move them.'],
+    vaccine: [[-7620, -6860, 150, 1060], 'Where people get vaccinated. The more tests come back positive, the more people want a vaccine, up to a daily limit. A splitter rolls the dice for every susceptible person, and a pump moves the vaccinated ones.'],
     test: [[-5680, -4230, -1200, 320], 'Where people get tested. Splitters sort the results, and the totals include people who were missed and people who got a false alarm.'],
   };
 
