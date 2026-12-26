@@ -73,7 +73,8 @@ export const flows: Flow[] = [
   ...model.parts.flatMap((p, from) =>
     (p.out ?? []).flatMap((via) => {
       const to = model.parts[via]!.to; // some connectors lead nowhere: test results are thrown away after a day
-      return to == null ? [] : [{ from, via, to, people: carries(from) && carries(to) }];
+      // A pump gets a number: how many people it should move out of a group.
+      return to == null ? [] : [{ from, via, to, people: carries(from) && carries(to) && model.parts[to]!.kind !== 'pump' }];
     }),
   ),
   // What sensors, pumps and adjusters are linked to, without a connector in between.

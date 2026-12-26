@@ -4,12 +4,13 @@
 //
 //   Vaccination rate × All positive tests  =  people who want a vaccine today, for a population of 100,000
 //
-// The adjusters follow that number slowly and never go above a limit. With a rate of 0 the model is that of version 2.
+// The adjusters follow that number slowly and never go above a limit. The rate is 0 here, as in version 2; settings.ts
+// holds the one that is used.
 import type { Lag, Model, Part } from './model';
 
 export const POPULATION = 100000;
-/** vaccinations a day for each positive test, and the largest share of people that can be vaccinated in a day */
-export const RATE = 5, LIMIT = 0.01;
+/** the largest share of people that can be vaccinated in a day */
+const LIMIT = 0.005;
 
 const SUSCEPTIBLE = 143, RECOVERED = 22, VACCINATED = 199, EVERYONE = 59, POSITIVE_TESTS = 237;
 const COUNT = { susceptible: 153, recovered: 1, vaccinated: 135 };
@@ -27,7 +28,7 @@ export function withVaccination({ parts: old, lines: before }: Model): Model {
     return c;
   };
 
-  const rate = add({ kind: 'source', label: 'Vaccination Rate', pool: RATE, out: [] });
+  const rate = add({ kind: 'source', label: 'Vaccination Rate', pool: 0, out: [] });
   const wanted = add({ kind: 'dual', label: 'VaccinationRateToPositiveTests Product', op: 2, reads: [rate, POSITIVE_TESTS], out: [] });
   lines.push([rate, wanted, 1], [POSITIVE_TESTS, wanted, 1]);
   for (const [name, count, group] of [['Susceptible', COUNT.susceptible, SUSCEPTIBLE], ['Recovered', COUNT.recovered, RECOVERED]] as const) {

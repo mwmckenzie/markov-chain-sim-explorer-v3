@@ -53,7 +53,8 @@
         <label class="row"><span>Exposed at the start<small id="exposed-note" hidden>used after a reset</small></span><input id="exposed" type="number" min="1" max="10000" value="10" inputmode="numeric"></label>
         <label class="row"><span>Repeat the same run<small>after every reset</small></span><input id="repeat" class="switch" type="checkbox" role="switch"></label>
         <div class="row buttons2"><button id="tune" class="btn wide" type="button" aria-controls="tuner">All settings…</button></div>
-        <div class="row buttons2"><button id="original" class="btn" type="button" disabled>Original settings</button><button id="csv" class="btn" type="button" disabled>Download CSV</button></div>
+        <div class="row"><span id="l-numbers">Numbers</span><div class="choice" role="group" aria-labelledby="l-numbers"><button id="use-covid" type="button" aria-pressed="true" title="Our best estimates for Covid-19 before Omicron">Covid-19</button><button id="use-old" type="button" aria-pressed="false" title="The numbers of the Unity version, without vaccinations">Version 2</button></div></div>
+        <div class="row buttons2"><button id="csv" class="btn" type="button" disabled>Download CSV</button></div>
       </div>
       <div id="look" role="tabpanel" aria-labelledby="tab-look" hidden>
         <label class="row"><span>Names</span><input data-option="names" class="switch" type="checkbox" role="switch" checked></label>
@@ -83,7 +84,7 @@
       <div id="tuner-grip" class="grip"><h2>All settings</h2><button id="tuner-close" class="tool" type="button" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
       <div id="tuner-tabs" class="tabs" role="tablist" aria-label="Kinds of parts"></div>
       <div id="tuner-pages" class="pages"></div>
-      <div class="foot"><p id="tuner-total">Total <b id="tuner-sum"></b></p><button id="tuner-reset" class="btn" type="button" hidden title="Start again with these people">Reset now</button><button id="tuner-original" class="btn" type="button" disabled>Original settings</button></div>
+      <div class="foot"><p id="tuner-total">Total <b id="tuner-sum"></b></p><button id="tuner-reset" class="btn" type="button" hidden title="Start again with these people">Reset now</button><button id="tuner-original" class="btn" type="button" disabled>Covid-19 numbers</button></div>
     </section>
 
     <section id="inspector" class="card inspector" aria-label="Selected part" hidden>
@@ -150,13 +151,14 @@
   <div class="wrap mini">
     <div>
       <h2>A small one to try</h2>
-      <p>A thousand people, and five of them have just been infected. The sensor counts who is infectious. The pump turns that number into new infections and moves people along.</p>
-      <p>The more infectious people, the harder the pump works, until too few people are left to infect. That is the whole outbreak.</p>
+      <p>A thousand people, and five of them have just been infected. This machine is built from the same parts as the big one, wired the same way, and runs on the same engine.</p>
+      <p>Thick dashes carry people. Thin lines only pass on a number: nobody travels from the infectious to the pump. This is what happened on the last day:</p>
+      <ol id="small-steps" class="small-steps"><li></li><li></li><li></li><li></li><li></li></ol>
       <div class="buttons"><button id="day" type="button" class="main">One day</button><button id="week" type="button">Seven days</button><button id="reset" type="button">Start again</button></div>
     </div>
     <div class="mini-panel">
-      <svg id="small" viewBox="0 0 640 300" role="img" aria-label="A small machine: susceptible, exposed, infectious and recovered people, a sensor and a pump"></svg>
-      <svg id="small-chart" class="chart" viewBox="0 0 640 140" role="img" aria-label="Infectious people over time"></svg>
+      <div class="slide"><svg id="small" viewBox="0 0 725 410" role="img" aria-label="A small machine. People go from susceptible through a pump to exposed, then through splitters to infectious and recovered. A sensor counts the infectious, a splitter rolls the dice for each of them, and the pump gets the result."></svg></div>
+      <svg id="small-chart" class="chart" viewBox="0 0 720 140" role="img" aria-label="Infectious people over time"></svg>
     </div>
   </div>
 </section>
@@ -165,7 +167,7 @@
   <div class="wrap">
     <h2>Why it’s a Markov chain</h2>
     <p class="lead">Where people go next depends only on where they are now, not on how they got there. That is a <a href="https://en.wikipedia.org/wiki/Markov_chain">Markov chain</a>. The groups follow the SEIR model of epidemics: susceptible, exposed, infectious, recovered.</p>
-    <p class="lead">It’s a model for exploring, not a forecast of a real disease.</p>
+    <p class="lead">The numbers are estimates for Covid-19 before Omicron, in a town of 100,000 where nobody is immune yet and nobody wears a mask or stays home. <a href="https://github.com/mwmckenzie/markov-chain-sim-explorer-v3#where-the-numbers-come-from">See where they come from.</a> It’s a model for exploring, not a forecast.</p>
   </div>
 </section>
 </main>

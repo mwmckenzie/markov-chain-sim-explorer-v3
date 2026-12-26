@@ -112,10 +112,12 @@ async function running() {
   const peak = await net(p, "Math.max(...n.machine.state[n.dots.findIndex((d) => d.name === 'Exposed people')].history)");
   check('a disease that spreads more easily makes a larger outbreak', peak > 5000, peak);
   await p.screenshot({ path: `${out}/model.png` });
-  await p.click('#original');
-  check('Original settings puts them back', (await p.inputValue('#exposed')) === '10' && (await p.inputValue('#spread')) === '1' && (await p.isDisabled('#original')));
+  await p.click('#use-covid');
+  check('Covid-19 puts the numbers back', (await p.inputValue('#exposed')) === '10' && (await p.inputValue('#spread')) === '1' && (await p.getAttribute('#use-covid', 'aria-pressed')) === 'true');
 
   await p.click('#reset-model');
+  await p.click('#use-old');
+  check('the numbers of version 2 can be used', (await p.getAttribute('#use-old', 'aria-pressed')) === 'true' && (await net(p, '[143, 22].map((i) => n.machine.state[i].pool)')).join() === '37768,62222');
   await p.click('#tune');
   await p.locator('[aria-label="Not infected: Vaccinated people"][type=range]').fill('30000');
   const pools = () => net(p, "[143, 22, 199, 119].map((i) => n.machine.state[i].pool)");
@@ -136,7 +138,7 @@ async function running() {
   await p.locator('[aria-label="Course of the disease: Deaths after critical care"][type=range]').fill('40');
   check('a chance works at once', Math.abs((await net(p, 'n.machine.state[33].chance')) - 0.4) < 1e-6);
   await p.click('#tuner-original');
-  check('Original settings resets all', (await pools()).join() === '37768,62222,0,10' && (await net(p, 'n.machine.state[33].chance')) < 1e-5);
+  check('Covid-19 numbers resets all', (await pools()).join() === '99990,0,0,10' && Math.abs((await net(p, 'n.machine.state[33].chance')) - 0.49) < 1e-6);
   await p.click('#tuner-close');
   check('the settings window closes', await p.isHidden('#tuner'));
 
@@ -292,6 +294,7 @@ async function looking() {
   for (let i = 0; i < 30; i++) await p.click('#week');
   const people = await p.$$eval('#small .num', (all) => all.map((e) => Number(e.textContent)));
   check('the small machine keeps its thousand people', people.reduce((a, b) => a + b) === 1000, people.join(', '));
+  check('and says what happened', /^The sensor counts \d+ infectious\.$/.test(await p.innerText('#small-steps li')));
   check('looking: no errors', !errors.length, errors.join(' | '));
   await context.close();
 }

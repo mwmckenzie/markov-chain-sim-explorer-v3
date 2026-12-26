@@ -5,7 +5,8 @@ import { drawEach, Machine } from '../src/machine';
 import original from '../src/data/model.json';
 import { model } from '../src/model';
 import type { Model } from '../src/model';
-import { balance, population } from '../src/settings';
+import { balance, lost, newMachine, population, settings } from '../src/settings';
+import { newSmall, SMALL } from '../src/small';
 
 const node = (label: string) => model.parts.findIndex((p) => p.kind === 'node' && p.label === label);
 const groups = ['Susceptible', 'Exposed', 'Asymptomatic', 'Symptomatic', 'Hospitalized', 'CriticalCase', 'Recovered', 'Deceased', 'Vaccinated']
@@ -21,9 +22,12 @@ function dice(seed: number) {
   };
 }
 
-const VACCINATION = model.parts.findIndex((p) => p.label === 'Vaccination Rate');
-/** The model without vaccinations. */
-const version2: Model = { ...model, parts: model.parts.map((p, i) => (i === VACCINATION ? { ...p, pool: 0 } : p)) };
+/** All settings for Covid-19, or those of version 2. */
+const use = (key: 'start' | 'old') => {
+  for (const s of settings) s.value = s[key];
+  lost.value = key === 'old';
+};
+const part = (name: string) => model.parts.findIndex((p) => p.kind !== 'connector' && p.name === name);
 const OLD = original.parts.length;
 
 describe('the model', () => {
@@ -47,7 +51,8 @@ describe('the machine', () => {
     expect(unity).toHaveLength((OLD + connectors.length) * days);
     const row = (i: number) => [...unity.subarray(i * days, (i + 1) * days)];
 
-    const machine: Machine = new Machine(version2, (pool, p, c) => (p === 1 ? pool : c >= OLD ? pool * p : unity[c * days + machine.day]!));
+    use('old');
+    const machine: Machine = newMachine((pool, p, c) => (p === 1 ? pool : c >= OLD ? pool * p : unity[c * days + machine.day]!));
     for (let d = 0; d < days; d++) machine.runDay();
 
     machine.state.slice(0, OLD).forEach((s, i) => expect(s.history, model.parts[i]!.label).toEqual(row(i)));
@@ -55,9 +60,10 @@ describe('the machine', () => {
   });
 
   it('makes outbreaks of the same size as the Unity version', () => {
+    use('old');
     // Three runs of the Unity version peaked at 2,848 to 2,968 exposed people and left 12,227 to 12,699 susceptible.
     const runs = Array.from({ length: 8 }, (_, n) => {
-      const machine = new Machine(version2, drawEach(dice(n + 1)));
+      const machine = newMachine(drawEach(dice(n + 1)));
       for (let d = 0; d < 210; d++) machine.runDay();
       return machine;
     });
@@ -82,30 +88,75 @@ describe('the machine', () => {
   });
 });
 
-describe('vaccination', () => {
-  const run = (rate: number, seed: number) => {
-    const m = new Machine({ ...model, parts: model.parts.map((p, i) => (i === VACCINATION ? { ...p, pool: rate } : p)) }, drawEach(dice(seed)));
-    for (let d = 0; d < 365; d++) m.runDay();
-    return m.state[node('Vaccinated Population')]!.history;
+describe('Covid-19', () => {
+  const run = (seed: number, days = 365, rate = 5) => {
+    use('start');
+    settings.find((s) => s.name === 'Vaccination rate')!.value = rate;
+    const m = newMachine(drawEach(dice(seed)));
+    for (let d = 0; d < days; d++) m.runDay();
+    use('start');
+    return m;
   };
-  it('grows with the rate, and never passes the daily limit', () => {
-    const [none, some, many] = [run(0, 3), run(5, 3), run(20, 3)];
-    expect(Math.max(...none)).toBe(0);
-    expect(some.at(-1)).toBeGreaterThan(20000);
-    expect(some.at(-1)).toBeLessThan(42000);
-    expect(many.at(-1)).toBeGreaterThan(some.at(-1)!);
-    // 1 % of 100,000, and a little for chance
-    many.forEach((v, d) => expect(v - (many[d - 1] ?? 0)).toBeLessThan(1150));
+  const history = (m: Machine, name: string) => m.state[part(name)]!.history;
+  const sum = (v: number[]) => v.reduce((a, b) => a + b, 0);
+  const people = { symptomatic: 'Symptomatic people', asymptomatic: 'Asymptomatic people', hospital: 'Hospitalized people', critical: 'Critical cases' };
+
+  it('has the numbers that its settings were chosen for', () => {
+    const runs = [1, 2, 3].map((n) => run(n)), all = (name: string) => sum(runs.map((m) => sum(history(m, name))));
+    const infected = 30 + sum(['symptomatic people', 'asymptomatic people', 'hospitalized people', 'critical cases'].map((n) => all(`Infected by ${n}`)));
+    const spread = (name: string) => settings.find((s) => s.name === `${name} spread rate`)!.start;
+    // one person infects 2.5 others while everyone is susceptible
+    const others = spread('Symptomatic') * all(people.symptomatic) + spread('Asymptomatic') * all(people.asymptomatic) + spread('Hospital') * all(people.hospital) + spread('Critical') * all(people.critical);
+    expect(others / infected).toBeGreaterThan(2.4);
+    expect(others / infected).toBeLessThan(2.6);
+    // 0.63% die, and one infection in four is reported
+    const died = sum(runs.map((m) => m.state[part('Deceased people')]!.pool)) / infected;
+    expect(died).toBeGreaterThan(0.0055);
+    expect(died).toBeLessThan(0.0071);
+    expect(all('All positive tests') / infected).toBeGreaterThan(0.22);
+    expect(all('All positive tests') / infected).toBeLessThan(0.27);
   });
-  it('counts vaccinated people among everyone', () => {
-    const m = new Machine(model, drawEach(dice(4)));
-    for (let d = 0; d < 200; d++) m.runDay();
-    expect(m.state[model.parts.findIndex((p) => p.name === 'Everyone')]!.history.at(-1)).toBe(100000);
+  it('protection wears off as studies have measured', () => {
+    const left = (name: string, days: number) => (1 - settings.find((s) => s.name === name)!.start) ** days;
+    expect(left('Immunity wears off', 280)).toBeCloseTo(0.786, 2);
+    expect(Math.abs(left('Vaccine wears off', 183) - 0.546)).toBeLessThan(0.04);
+    expect(Math.abs(left('Vaccine wears off', 274) - 0.459)).toBeLessThan(0.04);
+  });
+  it('vaccinates more people at a higher rate, but never more than the daily limit', () => {
+    const [none, some, many] = [0, 2, 20].map((rate) => history(run(4, 200, rate), 'Vaccinated people')) as [number[], number[], number[]];
+    expect(Math.max(...none)).toBe(0);
+    expect(some.at(-1)).toBeGreaterThan(8000);
+    expect(many.at(-1)).toBeGreaterThan(some.at(-1)!);
+    // 0.5% of 100,000, and a little for chance
+    many.forEach((v, d) => expect(v - (many[d - 1] ?? 0)).toBeLessThan(620));
+  });
+  it('keeps all people, and counts the vaccinated ones among everyone', () => {
+    const m = run(5, 200);
+    expect(sum(groups.map((i) => m.state[i]!.pool))).toBe(100000);
+    expect(history(m, 'Everyone').at(-1)).toBe(100000);
+  });
+});
+
+describe('the small machine', () => {
+  it('works like the big one', () => {
+    const random = dice(6), m = newSmall((n, p) => drawEach(random)(n, p, 0)), now = (i: number) => m.state[i]!.history.at(-1)!;
+    for (let d = 0; d < 90; d++) {
+      const [susceptible, infectious] = [m.state[SMALL.S]!.pool, m.state[SMALL.I]!.pool];
+      m.runDay();
+      expect(now(SMALL.sensor)).toBe(infectious);
+      expect(now(SMALL.infect)).toBe(infectious); // the splitter rolls once for each of them
+      expect(now(SMALL.dual)).toBeCloseTo((0.61 / 1000) * susceptible, 5);
+      expect(m.state[SMALL.target]!.chances.at(-1)).toBeCloseTo(now(SMALL.dual), 5);
+      expect(now(SMALL.pump)).toBe(Math.min(susceptible, now(SMALL.target)));
+      expect(susceptible - m.state[SMALL.S]!.pool).toBe(now(SMALL.pump));
+      expect([SMALL.S, SMALL.E, SMALL.I, SMALL.R].reduce((sum, i) => sum + m.state[i]!.pool, 0)).toBe(1000);
+    }
+    expect(m.state[SMALL.R]!.pool).toBeGreaterThan(700);
   });
 });
 
 describe('people at the start', () => {
-  const values = population.map((s) => s.value), caps = population.map((s) => s.max), sum = (v: number[]) => v.reduce((a, b) => a + b, 0);
+  const values = population.map((s) => s.old), caps = population.map((s) => s.max), sum = (v: number[]) => v.reduce((a, b) => a + b, 0);
   it('always add up to 100,000, whatever is moved or held', () => {
     const random = dice(5);
     let now = values;

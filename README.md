@@ -55,6 +55,8 @@ Here they make a SEIR model of an epidemic (susceptible, exposed, infectious, re
 - **Splitters**: the chances of the disease, of losing protection, of being tested, and of wrong test results.
 - **Adjusters**: the limits for testing and vaccination.
 
+Point at a slider to see where its number comes from.
+
 People at the start count from the next reset. Everything else works at once.
 
 ### Vaccinations
@@ -63,16 +65,58 @@ Version 2 had a group for vaccinated people, but no way into it. Here susceptibl
 
 > vaccinated in a day = vaccination rate × positive tests, for 100,000 people who could get one
 
-The model follows that number with a delay of about a week, up to a limit of 1 % of a group in a day. The rate starts at 5. These are averages of four runs each:
+The model follows that number with a delay of about a week, up to a limit of 0.5% of a group in a day. These are averages of four runs each:
 
-| Vaccination rate | Vaccinated after a year | Most in one day | Infected in the first year |
-| --- | --- | --- | --- |
-| 0 (as in version 2) | 0 % | 0 | 27,000 |
-| 1 | 9 % | 250 | 25,500 |
-| 2 | 17 % | 430 | 24,400 |
-| **5** | **32 %** | **850** | **22,300** |
-| 10 | 39 % | 930 | 21,200 |
-| 20 | 44 % | 930 | 19,700 |
+| Vaccination rate | Vaccinated on day 200 | Infected in the first year |
+| --- | --- | --- |
+| 0 | 0% | 94,400 |
+| 1 | 12% | 91,200 |
+| 2 | 15% | 88,900 |
+| **5** | **20%** | **85,900** |
+| 10 | 23% | 84,100 |
+| 20 | 25% | 82,400 |
+
+## Where the numbers come from
+
+The numbers stand for **Covid-19 before Omicron** (the original strain to Delta), because deaths, hospital stays and fading protection were measured best then. The model starts with 100,000 people who have never met the virus. Nobody wears a mask or stays home, so the outbreak is faster and larger than the real one was. To see the effect of such measures, turn down **How easily it spreads**: at 0.6×, about 42,500 people are infected in the first year instead of 85,900.
+
+| What | Number | Based on |
+| --- | --- | --- |
+| Spread | one person infects 2.5 others while nobody is immune | [CDC planning scenarios][cdc], best estimate |
+| Spread without symptoms | 38% of the spread with symptoms | [Buitrago-Garcia 2022][bg], contacts of cases |
+| From infection to infecting others | 4 days | 6 days until symptoms ([CDC][cdc]), less about 2 days in which people already infect others (our estimate) |
+| Infecting others | 5 days | [Hakki 2022][hakki] |
+| Infections without symptoms | 30% | [CDC][cdc]; studies range from 14 to 50% ([Buitrago-Garcia 2022][bg]) |
+| Hospital | 5.1% of infections | 7.5 of 146.6 million in the US, [CDC burden estimates][burden] |
+| Critical care | 25% of hospital patients | CDC's COVID-NET, March to December 2020 |
+| Stay in the hospital | 6 days on average, 20 with critical care | medians of 3 to 5 and 10 to 14 days for adults ([CDC][cdc]) |
+| Deaths | 0.63% of infections | 921,000 of 146.6 million in the US, [CDC burden estimates][burden] |
+| Protection after an infection | 79% after 40 weeks: three years on average | [Lancet 2023][past] |
+| Protection after a vaccination | 55% after 6 months, 46% after 9: eleven months on average | Delta, [Menegale 2023][waning] |
+| Infections missed by a test | 85% while exposed, 20% later, 12% in the hospital | [Kucirka 2020][kucirka] and a [review of first tests][first] |
+| False alarms | 0.1% | [UK infection survey][ons]: more than 99.9% of healthy people test negative |
+| Tests | one infection in four is found | [CDC burden estimates][burden] |
+| Vaccinations | 5 for each positive test, at most 0.5% of people a day | roughly the US in 2021, and [its peak of 3.4 million doses a day][peak] |
+
+Some of these are weaker than others:
+
+- **Critical care:** in the model, people only die after critical care, so 49% of these patients die there. In real intensive care it was [about 36%][icu]; the rest died elsewhere.
+- **Severe cases** go straight from exposed to the hospital, as in version 2. The people they infect before that are counted there.
+- **Protection** is all or nothing here, and it only covers infection. Real protection from severe disease lasts much longer. Also, vaccinated recovered people lose protection as fast as other vaccinated people, while in reality having both protects best.
+- **How many tests** bring full testing is a guess, left as in version 2.
+- **Omicron** was very different. To come closer, try a higher spread, about 0.36% a day for immunity wearing off, and 0.9% for the vaccine.
+
+[cdc]: https://archive.cdc.gov/www_cdc_gov/coronavirus/2019-ncov/hcp/planning-scenarios.html
+[burden]: https://archive.cdc.gov/www_cdc_gov/coronavirus/2019-ncov/cases-updates/burden.html
+[bg]: https://doaj.org/article/b0c140b7a85d432c8a4fea9547bfb7db
+[hakki]: https://www.imperial.ac.uk/news/239213/real-world-study-details-average-duration-infectiousness/
+[past]: https://www.thelancet.com/article/S0140-6736(22)02465-5/fulltext
+[waning]: https://dx.doi.org/10.1001/jamanetworkopen.2023.10650
+[kucirka]: https://pubmed.ncbi.nlm.nih.gov/32422057/
+[first]: https://pmc.ncbi.nlm.nih.gov/articles/PMC7728293
+[ons]: https://www.ons.gov.uk/aboutus/transparencyandgovernance/freedomofinformationfoi/falsepositivityrateofthecovid19pcrtest
+[peak]: https://www.cnbc.com/2021/04/29/covid-19-cases-deaths-vaccinations-daily-update.html
+[icu]: https://bristol.ac.uk/news/2021/february/icu-covid.html
 
 It is a [Markov chain](https://en.wikipedia.org/wiki/Markov_chain): where people go next depends only on where they are now, not on how they got there. It's a model for exploring, not a forecast of a real disease.
 
@@ -82,7 +126,7 @@ Yes. The network and its settings were taken from the published v2 app, and the 
 
 To check it, the v2 app ran in a browser while the numbers of every part were read from its memory. Given the same random draws, this version reproduces all of them exactly: three runs of 210 days, with 78,000 numbers each. One of those runs is part of the tests. With its own dice, every run is different, as in v2.
 
-Vaccinations are new in this version. To run the model of v2, set the vaccination rate to 0. All other settings start at the values of v2.
+This version starts with numbers for Covid-19, and vaccinations are new. To run the model of v2, choose **Version 2** next to **Numbers** in the **Model** tab.
 
 ## Run it on your own computer
 

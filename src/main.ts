@@ -70,7 +70,10 @@ function showSettings() {
   $('spread-now').textContent = `${spread.value.toFixed(2).replace(/\.?0+$/, '')}×`;
   $('exposed-note').hidden = !late;
   $('tuner-reset').hidden = !late;
-  $<HTMLButtonElement>('original').disabled = $<HTMLButtonElement>('tuner-original').disabled = spread.value === 1 && settings.every((s) => s.value === s.start);
+  const all = (key: 'start' | 'old') => spread.value === 1 && settings.every((s) => s.value === s[key]);
+  $<HTMLButtonElement>('tuner-original').disabled = all('start');
+  $('use-covid').setAttribute('aria-pressed', String(all('start')));
+  $('use-old').setAttribute('aria-pressed', String(all('old')));
 }
 /** Gives changed settings (or all) to the machine. People at the start only count before the first day. */
 function apply(changed: Setting | null) {
@@ -98,10 +101,12 @@ people.onchange = () => {
   tuner.set(exposed, Math.max(1, people.valueAsNumber || exposed.start));
   tuner.release();
 };
-$('original').onclick = $('tuner-original').onclick = () => {
-  spread.value = 1;
-  tuner.original();
-};
+for (const [id, key] of [['use-covid', 'start'], ['tuner-original', 'start'], ['use-old', 'old']] as const) {
+  $(id).onclick = () => {
+    spread.value = 1;
+    tuner.use(key);
+  };
+}
 $('tuner-reset').onclick = reset;
 $('tune').onclick = () => openTuner(!tuner.open);
 $('tuner-close').onclick = () => openTuner(false);

@@ -1,6 +1,6 @@
 // The window with a slider for everything that can be set.
 import type { Network } from './network';
-import { balance, population, settings } from './settings';
+import { balance, lost, population, settings } from './settings';
 import type { Setting } from './settings';
 import { icon } from './shapes';
 import { full } from './format';
@@ -91,17 +91,20 @@ export class Tuner {
     const range = document.createElement('input'), note = document.createElement('small'), back = document.createElement('button'), full = `${s.group}: ${s.name}`;
     const times = s.unit === '%' ? 100 : 1;
     row.className = 'tune';
-    Object.assign(name, { type: 'button', className: 'name', textContent: s.name, title: 'Show this part and its chart' });
+    row.title = s.why;
+    Object.assign(name, { type: 'button', className: 'name', textContent: s.name, title: `${s.why}. Click to show this part and its chart` });
     name.onclick = () => open(s.part);
     unit.className = 'unit';
     unit.textContent = s.unit === '%' ? '%' : '';
+    unit.setAttribute('aria-hidden', 'true');
+    range.setAttribute('aria-description', s.why);
     const limits = { min: tidy(s.min * times), max: tidy(s.max * times) };
     Object.assign(field, { type: 'number', ...limits, step: 'any', inputMode: 'decimal' });
     Object.assign(range, { type: 'range', ...limits, step: tidy(s.step * times) });
     field.setAttribute('aria-label', full);
     range.setAttribute('aria-label', full);
-    Object.assign(back, { type: 'button', className: 'back', textContent: '↺', title: 'Original value' });
-    back.setAttribute('aria-label', `Original value for ${full}`);
+    Object.assign(back, { type: 'button', className: 'back', textContent: '↺', title: 'Covid-19 value' });
+    back.setAttribute('aria-label', `Covid-19 value for ${full}`);
 
     range.oninput = () => this.set(s, range.valueAsNumber / times);
     range.onchange = () => (this.before = null);
@@ -146,7 +149,10 @@ export class Tuner {
     if (s.kind === 'node') {
       this.before ??= population.map((p) => p.value);
       balance(this.before, population.indexOf(s), value, this.held, caps, RESERVE).forEach((v, i) => (population[i]!.value = v));
-    } else s.value = Math.min(s.max, Math.max(s.min, value));
+    } else {
+      if (s.name.startsWith('Exposed')) lost.value = false;
+      s.value = Math.min(s.max, Math.max(s.min, value));
+    }
     this.changed(s);
     this.refresh();
   }
@@ -156,8 +162,10 @@ export class Tuner {
     this.before = null;
   }
 
-  original() {
-    for (const s of settings) s.value = s.start;
+  /** All numbers for Covid-19, or those of version 2. */
+  use(key: 'start' | 'old') {
+    for (const s of settings) s.value = s[key];
+    lost.value = key === 'old';
     this.before = null;
     this.changed(null);
     this.refresh();
